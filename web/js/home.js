@@ -46,6 +46,7 @@ export function home() {
 
   const quick = el.querySelector("[data-quick]");
   const qb = (label, ic, fn) => { const b = h(`<button class="pill">${icon(ic)}<span></span></button>`); b.querySelector("span").textContent = label; b.onclick = fn; quick.append(b); };
+  { const b = h(`<button class="pill safe-pill" aria-label="Safe Mode: lock your phone except calls and texts">${icon("shield")}<span>Safe Mode</span></button>`); b.onclick = () => open("safe"); quick.append(b); }
   qb("Check in", "dot", () => open("checkin"));
   qb("60-second reset", "timer", () => open("reset"));
   if (S.prefs.companion) qb("Talk to Ner", "chat", () => open("chat"));

@@ -84,6 +84,9 @@ class NightGuardReceiver : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) NightGuard.schedule(ctx)
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            NightGuard.schedule(ctx)
+            if (SafeMode.active(ctx)) SafeMode.startService(ctx) // a restart doesn't end Safe Mode early
+        }
     }
 }

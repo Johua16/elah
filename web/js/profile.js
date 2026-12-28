@@ -21,6 +21,7 @@ export function profile() {
     ${row("Accountability partner", P.partner.name ? P.partner.name + (P.partner.role ? " · " + P.partner.role : "") : "Optional. You control what's shared", "person", "data-pt")}
     <div class="sect"><h3>Protection</h3></div>
     ${row("Protection settings", isNative ? (S.protect.pin ? "Screen pinning during pauses · on" : "Screen pinning during pauses · off") : "Apps, websites and schedules · simulated", "shield", "data-prot")}
+    ${row("Safe Mode", isNative ? "Lock everything except calls and texts" : "Best in the Android app", "shield", "data-safe")}
     ${row("Night Guard", S.protect.night ? "On · " + rangesLabel(S.protect.nightHours) : "Off", "moon", "data-ng")}
     ${isNative ? "" : row("Lock your phone to Elah now", "Guided Access (iPhone) or App pinning (Android)", "lock", "data-pin")}
     <div class="sect"><h3>Privacy</h3></div>
@@ -55,19 +56,22 @@ export function profile() {
   $("[data-msg]").onclick = () => sheet({ title: "A message for a difficult day", html: `<p class="lede center" style="margin:-4px 0 14px">It comes back during a strong urge.</p><textarea class="box" id="pf-msg" placeholder="Remember why you started…"></textarea><button class="btn block" style="margin-top:14px" data-s>Save message</button>`, mount: (s, cl) => { const t = s.querySelector("textarea"); t.value = P.message; s.querySelector("[data-s]").onclick = () => { P.message = t.value.trim(); save(); cl(); toast("Message saved"); app.renderTab(app.tabName, true); }; } });
   $("[data-pt]").onclick = () => sheet({
     title: "Accountability partner", html: `<p class="lede center" style="margin:-4px 0 16px">Someone you trust. Elah never shares anything automatically: you review every message and send it yourself.</p>
-      <input class="box" id="pf-pn" placeholder="Their name" maxlength="40"><div class="chips" style="margin:12px 0" data-r></div>
+      <input class="box" id="pf-pn" placeholder="Their name" maxlength="40"><input class="box" id="pf-ph" type="tel" inputmode="tel" placeholder="Phone number (optional, for Safe Mode)" maxlength="24" style="margin-top:10px"><div class="chips" style="margin:12px 0" data-r></div>
       <div class="notice info">${icon("shield")}<span>Setbacks and journal entries are never shared. There's no automatic reporting.</span></div>
       <div class="stack" style="margin-top:16px"><button class="btn block" data-s>Save</button><button class="btn soft block" data-w>Write them a message</button>${P.partner.name ? `<button class="link" data-rm>Remove partner</button>` : ""}</div>`,
     mount: (s, cl) => {
       const i = s.querySelector("input"); i.value = P.partner.name; let role = P.partner.role;
+      const ph = s.querySelector("#pf-ph"); ph.value = P.partner.phone || "";
+      const phv = () => ph.value.replace(/[^\d+*#]/g, "");
       ["Friend", "Mentor", "Pastor", "Counsellor", "Spouse", "Family"].forEach(r => { const b = h(`<button class="chip sm" aria-pressed="${role === r}"></button>`); b.textContent = r; b.onclick = () => { role = r; s.querySelectorAll("[data-r] .chip").forEach(x => x.setAttribute("aria-pressed", x === b)); }; s.querySelector("[data-r]").append(b); });
-      s.querySelector("[data-s]").onclick = () => { P.partner = { name: i.value.trim(), role: i.value.trim() ? role : "" }; save(); cl(); toast("Saved"); close(scr, { instant: true }); open("profile"); };
-      s.querySelector("[data-w]").onclick = () => { P.partner = { name: i.value.trim(), role }; save(); cl(); partnerSheet("talk"); };
-      s.querySelector("[data-rm]")?.addEventListener("click", () => { P.partner = { name: "", role: "" }; save(); cl(); close(scr, { instant: true }); open("profile"); });
+      s.querySelector("[data-s]").onclick = () => { P.partner = { name: i.value.trim(), role: i.value.trim() ? role : "", phone: i.value.trim() ? phv() : "" }; save(); cl(); toast("Saved"); close(scr, { instant: true }); open("profile"); };
+      s.querySelector("[data-w]").onclick = () => { P.partner = { name: i.value.trim(), role, phone: phv() }; save(); cl(); partnerSheet("talk"); };
+      s.querySelector("[data-rm]")?.addEventListener("click", () => { P.partner = { name: "", role: "", phone: "" }; save(); cl(); close(scr, { instant: true }); open("profile"); });
     }
   });
   $("[data-prot]").onclick = () => open("protection");
   $("[data-ng]").onclick = () => open("nightguard");
+  $("[data-safe]").onclick = () => open("safe");
   $("[data-pin]")?.addEventListener("click", pinSheet);
   $("[data-store]").onclick = storageSheet;
   $("[data-exp]").onclick = async () => {

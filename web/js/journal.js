@@ -70,7 +70,7 @@ function events(S = app.S) {
   const ev = [];
   S.checkins.forEach(c => { const e = emotion(c.emotion); ev.push({ k: "checkin", at: c.at, id: c.id, title: "Check-in", sub: `${INTENSITY[c.intensity]} ${e.label.toLowerCase()}${c.triggers?.length ? " · " + c.triggers.join(", ") : ""}`, emo: e }); });
   S.journal.forEach(j => ev.push({ k: j.type === "prayer" ? "prayer" : "journal", at: j.at, id: j.id, title: JOURNAL_TYPES[j.type]?.label || "Entry", sub: j.title || j.body, type: j.type }));
-  S.sessions.forEach(x => ev.push({ k: "pause", at: x.at, id: x.id, title: x.kind === "reset" ? "60-second reset" : x.done ? "Pause completed" : "Pause ended early", sub: `${Math.max(1, Math.round(x.secs / 60))} min${x.modes?.length ? " · " + x.modes.join(", ") : ""}` }));
+  S.sessions.forEach(x => ev.push({ k: "pause", at: x.at, id: x.id, title: x.kind === "reset" ? "60-second reset" : x.kind === "safe" ? (x.done ? "Safe Mode completed" : "Safe Mode ended early") : x.done ? "Pause completed" : "Pause ended early", sub: `${Math.max(1, Math.round(x.secs / 60))} min${x.kind !== "safe" && x.modes?.length ? " · " + x.modes.join(", ") : x.kind === "safe" ? " · only calls and texts" : ""}` }));
   S.prayers.forEach(p => ev.push({ k: "prayer", at: p.at, id: p.id, title: "Prayer", sub: p.label }));
   Object.entries(S.ach).forEach(([id, at]) => { const a = ACHIEVEMENTS.find(x => x.id === id); if (a) ev.push({ k: "milestone", at, id, title: a.label, sub: a.line }); });
   S.setbacks.forEach(s => ev.push({ k: "setback", at: s.at, id: s.id, title: "A fresh start", sub: s.restarted ? "You chose to begin again" : "You noted a hard moment" }));

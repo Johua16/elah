@@ -23,7 +23,7 @@ class ElahBridge(private val activity: MainActivity) {
     // ---- Encrypted, on-device storage ----
     @JavascriptInterface fun storeGet(): String? = store.read()
     @JavascriptInterface fun storeSet(json: String): Boolean = try { store.write(json); true } catch (e: Exception) { false }
-    @JavascriptInterface fun storeDelete(): Boolean { store.delete(); NightGuard.clear(activity); return true }
+    @JavascriptInterface fun storeDelete(): Boolean { store.delete(); NightGuard.clear(activity); SafeMode.end(activity); return true }
 
     // ---- Screen pinning during a pause (Android asks the person to confirm) ----
     @JavascriptInterface fun startPin() = ui { try { if (!activity.isPinned()) activity.startLockTask() } catch (_: Exception) {} }
@@ -38,6 +38,26 @@ class ElahBridge(private val activity: MainActivity) {
         if (on) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
+
+    // ---- Safe Mode: only calls and texts until the time is up ----
+    @JavascriptInterface fun safeStatus(): String =
+        """{"active":${SafeMode.active(activity)},"endsAt":${SafeMode.endsAt(activity)},"usage":${SafeMode.hasUsageAccess(activity)},"overlay":${SafeMode.hasOverlay(activity)}}"""
+    @JavascriptInterface fun safeStart(minutes: Int): String {
+        stopPin() // a pinned screen would block the phone and messages apps
+        if (Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            ui { activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 8) }
+        return if (SafeMode.start(activity, minutes)) "ok" else "needs-permissions"
+    }
+    @JavascriptInterface fun safeEnd() { SafeMode.end(activity) }
+    @JavascriptInterface fun openUsageSettings() = ui {
+        try { activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, android.net.Uri.parse("package:" + activity.packageName))) }
+        catch (_: Exception) { activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+    }
+    @JavascriptInterface fun openOverlaySettings() = ui {
+        activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + activity.packageName)))
+    }
+    @JavascriptInterface fun dial(number: String) = ui { try { activity.startActivity(SafeMode.dialIntent(number)) } catch (_: Exception) {} }
+    @JavascriptInterface fun textTo(number: String) = ui { try { activity.startActivity(SafeMode.textIntent(activity, number)) } catch (_: Exception) {} }
 
     // ---- Night Guard reminders ----
     @JavascriptInterface fun setNightGuard(on: Boolean, hoursCsv: String, discreet: Boolean) {

@@ -18,13 +18,14 @@ The name comes from the Valley of Elah, where David stood his ground (1 Samuel 1
 | Folder | What it is |
 | --- | --- |
 | [`web/`](web) | The Elah app itself: plain ES modules, no build step. It runs as a Claude artifact or in any modern browser. |
-| [`android/`](android) | The native Android app. It wraps `web/` offline and adds real screen pinning during a pause, encrypted on-phone storage, Night Guard reminders, read-aloud and the share sheet. See [android/README.md](android/README.md). |
+| [`android/`](android) | The native Android app. It wraps `web/` offline and adds Safe Mode (only calls and texts), real screen pinning during a pause, encrypted on-phone storage, Night Guard reminders, read-aloud and the share sheet. See [android/README.md](android/README.md). |
 | [`docs/`](docs) | Screenshots. |
 
 ## Features
 
 - **The Living Orb.** The central pause button. It changes state for urges, prayer, reflection, completion and milestones.
 - **30-minute pause.** Six gentle phases (Settle, Remember, Reflect, Change the environment, Reconnect, Check in). You can switch between Breathe, Word, Pray, Plan and Quiet, extend the time, or end early without judgement. There's also a 60-second reset.
+- **Safe Mode.** When you're in the moment, one tap locks your phone for about 20 minutes. Only calls and texts work (Android app); emergency calls always do. Ending early takes a deliberate 10-second hold.
 - **Emotional check-in.** Swipe through 13 feelings, each with an original character, then set the intensity and name an optional trigger. Suggestions follow.
 - **Journal.** Eight kinds of entry, search and filters, plus a timeline and calendar of everything you've recorded.
 - **Freedom Map.** Progress, a 24-hour view of difficult moments, patterns and what helps. Insights appear only when there's enough data, and none of them claim cause and effect.

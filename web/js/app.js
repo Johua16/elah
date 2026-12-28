@@ -13,11 +13,12 @@ import { initAudio } from "./audio.js";
 import { isNative, nativeStore } from "./native.js";
 import { profile, protection, nightguard, help, about } from "./profile.js";
 import { stories } from "./stories.js";
+import { safe, safeActive } from "./safe.js";
 
 const DOC = id => "data/users/" + id + "/elah";
 const LEGACY = id => "data/users/" + id + "/main";
 
-app.screens = { onboarding, rescue, reset, checkin, editor, jdone, streak, milestone, reader, prayer, meditate, chat, setback, profile, protection, nightguard, help, stories, about };
+app.screens = { safe, onboarding, rescue, reset, checkin, editor, jdone, streak, milestone, reader, prayer, meditate, chat, setback, profile, protection, nightguard, help, stories, about };
 const TABS = { home, journal: journalTab, map: mapTab, word: wordTab };
 
 let current = null, nav = null, main = null;
@@ -57,6 +58,7 @@ function start({ returning = false, skipSplash = false } = {}) {
   app.renderTab(app.tabName || "home");
   const after = () => {
     if (!app.S.onboarded) open("onboarding");
+    else if (app.S.safe) open("safe");
     else if (app.S.active && app.S.active.end > Date.now() - 60e3) open("rescue");
     if (app.S.prefs.appLock && app.S.onboarded) lockScreen();
   };
@@ -129,7 +131,8 @@ document.addEventListener("keydown", e => {
 window.elahBack = () => {
   const sh = document.querySelector(".sheet:not(.out)");
   if (sh) { document.querySelector(".scrim:not(.out)")?.click(); return true; }
-  if (app.layers.length) { const top = app.layers[app.layers.length - 1]; if (top.name === "rescue") { top.el.querySelector("[data-x]")?.click(); return true; } close(); return true; }
+  if (app.layers.length) { const top = app.layers[app.layers.length - 1]; if (top.name === "rescue") { top.el.querySelector("[data-x]")?.click(); return true; }
+    if (top.name === "safe" && safeActive()) return true; close(); return true; }
   if (app.tabName !== "home") { tab("home"); return true; }
   return false;
 };

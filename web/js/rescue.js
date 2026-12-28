@@ -94,6 +94,8 @@ export function rescue({ rect, minutes = 30 } = {}) {
       acts.slice(0, 3).forEach(a => { const b = h(`<button class="list-opt" aria-pressed="false"><span></span><span class="tick">${icon("check")}</span></button>`); b.firstChild.textContent = a; b.onclick = () => { const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", on); if (on) { A.did = (A.did || []).concat(a); save(); haptic(); } }; list.append(b); });
       const ppl = h(`<button class="list-opt"><span>${P.partner.name ? "Message " + esc(P.partner.name) : "Reach out to someone you trust"}</span>${icon("next", "chev")}</button>`);
       ppl.onclick = () => partnerSheet("urge"); list.append(ppl);
+      const sm = h(`<button class="list-opt"><span>Lock my phone with Safe Mode</span>${icon("next", "chev")}</button>`);
+      sm.onclick = () => { record(false, "safe"); close(scr, { instant: true }); open("safe"); }; list.append(sm);
       if (S.prefs.companion) { const n = h(`<button class="list-opt"><span>Talk with Ner</span>${icon("next", "chev")}</button>`); n.onclick = () => open("chat", { start: "urge" }); list.append(n); }
     }
     if (k === "quiet") {
@@ -116,7 +118,7 @@ export function rescue({ rect, minutes = 30 } = {}) {
     if (k === "talk") return partnerSheet("talk");
     if (k === "struggling") {
       C.innerHTML = ""; const w = h(`<div class="fade" style="width:100%"><p class="verse" style="font-size:21px">That's okay. You're still here, and that matters.</p><div class="stack" style="margin-top:16px;text-align:left" data-o></div></div>`); C.append(w);
-      [["Add 10 more minutes", () => extend(10)], ["Talk with Ner", () => open("chat", { start: "urge" })], ["Message someone I trust", () => partnerSheet("urge")], ["Pray with me", () => { manual = Date.now(); setMode("pray"); }]].forEach(([l, fn]) => { if (l.includes("Ner") && !S.prefs.companion) return; const b = h(`<button class="list-opt"><span></span>${icon("next", "chev")}</button>`); b.firstChild.textContent = l; b.onclick = fn; w.querySelector("[data-o]").append(b); });
+      [["Turn on Safe Mode (only calls and texts)", () => { record(false, "safe"); close(scr, { instant: true }); open("safe"); }], ["Add 10 more minutes", () => extend(10)], ["Talk with Ner", () => open("chat", { start: "urge" })], ["Message someone I trust", () => partnerSheet("urge")], ["Pray with me", () => { manual = Date.now(); setMode("pray"); }]].forEach(([l, fn]) => { if (l.includes("Ner") && !S.prefs.companion) return; const b = h(`<button class="list-opt"><span></span>${icon("next", "chev")}</button>`); b.firstChild.textContent = l; b.onclick = fn; w.querySelector("[data-o]").append(b); });
     }
   }
   function extend(m) { A.end = Math.max(A.end, Date.now()) + m * 60e3; A.extended = (A.extended || 0) + m; A.checked = false; save(); toast(`${m} more minutes added`, "timer"); manual = Date.now(); setMode("breathe"); }

@@ -446,3 +446,25 @@ textarea.box { min-height: 120px; resize: vertical; line-height: 1.5; }
 .scroll > * { flex-shrink: 0; }
 .emo-labels span { flex: none; }
 .rcontent { justify-content: safe center; }
+
+/* Safe Mode */
+.safe { background: radial-gradient(90% 55% at 50% 0%, #17142e, #090a0a 70%); }
+.safe .stage { position: relative; aspect-ratio: 1; margin: 0 auto; }
+.safe .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.safe .stage .core { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.safe .clock { font: 400 64px/1 var(--serif); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.safe .phase { color: var(--ink3); font-size: 13px; margin-top: 6px; }
+.safe-hero { display: grid; place-items: center; margin: 24px auto 18px; width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle, rgba(201,157,252,.24), transparent 68%); }
+.safe-shield { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; color: #170f24; background: linear-gradient(150deg, #e3c9ff, var(--lav)); box-shadow: 0 0 40px rgba(201,157,252,.45); }
+.safe-shield .ic { width: 34px; height: 34px; }
+.safe-go { background: linear-gradient(120deg, #d7b7ff, var(--lav)); }
+.safe-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin-top: 18px; }
+.safe-tile { min-height: 64px; border-radius: 18px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); display: flex; align-items: center; gap: 10px; padding: 0 14px; font-weight: 600; font-size: 14.5px; text-align: left; }
+.safe-tile .ic { color: var(--lav); }
+.safe-tile.sos { box-shadow: inset 0 0 0 1px rgba(255,150,112,.45); }
+.safe-tile.sos .ic { color: var(--coral); }
+.hold { position: relative; width: 100%; height: 56px; border-radius: 999px; overflow: hidden; background: var(--s2); box-shadow: inset 0 0 0 1px var(--line2); color: var(--ink2); font-weight: 600; touch-action: none; user-select: none; -webkit-user-select: none; }
+.hold i { position: absolute; inset: 0; background: rgba(255,150,112,.28); transform: scaleX(0); transform-origin: left; }
+.hold span { position: relative; }
+.pill.safe-pill { background: rgba(201,157,252,.14); box-shadow: inset 0 0 0 1px rgba(201,157,252,.5); color: #fff; }
+.pill.safe-pill .ic { color: var(--lav); }

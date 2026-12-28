@@ -8,6 +8,7 @@ Native features are reached through the `ElahNative` JavaScript bridge.
 
 | Feature | How it works |
 | --- | --- |
+| **Safe Mode** | You choose 10, 20 or 30 minutes. Until the time is up, every app except Phone, Messages and Elah is covered by a full-screen Safe Mode screen, including the home screen and Settings. Calls, texts and emergency calls always work. Ending early takes a 10-second hold inside Elah, and restarting the phone doesn't end it. It needs two permissions the person grants once in Settings: **Usage access** (to see which app is open) and **Display over other apps** (to cover it). It runs as a foreground service with an ongoing "Safe Mode is on" notification. |
 | **Screen pinning during a pause** | `Activity.startLockTask()`: Android's own screen pinning. The phone asks the person to confirm. Unpinning is always possible (hold Back + Overview); turning on "Ask for PIN before unpinning" makes it harder. Pinning ends when the pause ends. |
 | **Encrypted journey on the phone** | `SecureStore`: AES-256-GCM, key held in the Android Keystore. App-private file, excluded from cloud backup and device transfer. |
 | **No internet at all** | The manifest has no `INTERNET` permission. Fonts are bundled. Every non-local request is refused. |
@@ -19,6 +20,13 @@ Native features are reached through the `ElahNative` JavaScript bridge.
 
 Not in the Android build: "Talk freely" with Ner and shared Real Stories. Both need the Claude platform,
 and this build is offline by design. The guided Ner conversation and sample stories still work.
+
+## Play Store notes for Safe Mode
+
+- `PACKAGE_USAGE_STATS` and `SYSTEM_ALERT_WINDOW` are special-access permissions the person grants in Settings.
+  Google Play allows them for digital-wellbeing and focus apps. Explain Safe Mode in the store listing.
+- The foreground service uses the `specialUse` type with a description in the manifest. Google Play asks
+  for a short justification and a demo video when you submit.
 
 ## What it does not do
 

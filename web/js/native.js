@@ -13,3 +13,15 @@ export const shareText = t => call("shareText", t) === true;
 export const say = (t, rate) => call("speak", t, rate || 0.9) === true;
 export const hush = () => call("stopSpeaking");
 export const keepAwake = on => call("keepAwake", !!on);
+
+// Safe Mode (Android): covers every app except Phone, Messages and Elah until the time is up.
+export const safe = {
+  status: () => { const s = call("safeStatus"); try { return s ? JSON.parse(s) : null; } catch (e) { return null; } },
+  start: minutes => call("safeStart", minutes),
+  end: () => call("safeEnd"),
+  openUsage: () => call("openUsageSettings"),
+  openOverlay: () => call("openOverlaySettings")
+};
+const openLink = href => { const a = document.createElement("a"); a.href = href; a.target = "_top"; a.rel = "noopener"; document.body.append(a); a.click(); a.remove(); };
+export const dial = number => { if (N) return call("dial", number || ""); openLink("tel:" + (number || "")); };
+export const textTo = number => { if (N) return call("textTo", number || ""); openLink("sms:" + (number || "")); };
