@@ -3,9 +3,9 @@
 import { app, h, save, open, close, haptic, toast, uid, checkAchievements, verse, wireBack } from "./core.js";
 import { Orb } from "./orb.js";
 import { icon } from "./art.js";
-import { isNative, safe as nativeSafe, dial, textTo } from "./native.js";
+import { isNative, isIOS, safe as nativeSafe, dial, textTo } from "./native.js";
 
-const LENGTHS = [10, 20, 30];
+const LENGTHS = isIOS ? [15, 20, 30] : [10, 20, 30]; // iOS timers are 15 minutes or longer
 const VERSES = ["1co10-13", "ps46-10", "jas4-7", "2ti1-7", "isa40-31", "php4-13", "gal5-16", "jn14-27"];
 const PROMPTS = ["Breathe in slowly… and let it go.", "Stand up. Move to a different room.", "Put on some light and some noise.", "Drink a glass of water.", "Text someone. Just say hi.", "Step outside if you can.", "Pray one honest sentence."];
 const HOLD_MS = 10000;
@@ -30,19 +30,20 @@ export function safe({ minutes } = {}) {
   // ---------- before starting ----------
   function intro() {
     let len = minutes || S.prefs.safeLen || 20;
+    if (!LENGTHS.includes(len)) len = 20;
     const st = isNative ? nativeSafe.status() : null;
     const ready = !isNative || (st && st.usage && st.overlay);
     el.innerHTML = `<div class="top"><button class="iconbtn" data-back aria-label="Close">${icon("close")}</button><span class="ttl" style="font-weight:600">Safe Mode</span><span style="width:44px"></span></div>
       <div class="scroll pad" style="padding-bottom:30px">
         <div class="safe-hero"><span class="safe-shield">${icon("shield")}</span></div>
         <h1 class="h1 center" style="margin-top:6px">Lock your phone for a while.</h1>
-        <p class="lede center" style="margin:12px auto 0;max-width:32ch">${isNative ? "Everything is locked except calls and texts, until the time is up. Emergency calls always work." : "In the browser, Safe Mode can only keep Elah on screen. The Elah Android app locks everything except calls and texts."}</p>
+        <p class="lede center" style="margin:12px auto 0;max-width:32ch">${isNative ? "Everything is paused except calls and texts, until the time is up. Emergency calls always work." : "In the browser, Safe Mode can only keep Elah on screen. The Elah Android app locks everything except calls and texts."}</p>
         <div class="seg" style="margin-top:24px" data-len role="group" aria-label="How long">${LENGTHS.map(m => `<button data-m="${m}">${m} min</button>`).join("")}</div>
         <div data-setup></div>
         <div class="card" style="margin-top:16px;padding:18px"><p class="label" style="margin:0 0 10px">While Safe Mode is on</p>
           <div class="small" style="display:grid;gap:8px">
             <span class="row" style="gap:10px">${icon("phone")} Phone calls and texts stay open</span>
-            <span class="row" style="gap:10px">${icon("lock")} ${isNative ? "Other apps, the home screen and Settings are covered" : "Elah stays on this screen"}</span>
+            <span class="row" style="gap:10px">${icon("lock")} ${isIOS ? "Other apps and websites are covered by an Elah screen" : isNative ? "Other apps, the home screen and Settings are covered" : "Elah stays on this screen"}</span>
             <span class="row" style="gap:10px">${icon("timer")} Ending early takes a 10-second hold</span></div></div>
       </div>
       <div style="padding:10px 22px calc(18px + var(--safe-b))"><button class="btn block safe-go" data-go ${ready ? "" : "disabled"}>${icon("shield")} Start Safe Mode · <span data-l>${len}</span> min</button></div>`;
@@ -51,16 +52,18 @@ export function safe({ minutes } = {}) {
     const sync = () => segs.forEach(b => b.setAttribute("aria-pressed", +b.dataset.m === len));
     segs.forEach(b => b.onclick = () => { len = +b.dataset.m; el.querySelector("[data-l]").textContent = len; sync(); haptic(4); });
     sync();
-    if (isNative && !ready) setup(el.querySelector("[data-setup]"), st);
+    if (isNative && (!ready || isIOS)) setup(el.querySelector("[data-setup]"), st);
     el.querySelector("[data-go]").onclick = () => start(len);
   }
 
   function setup(box, st) {
-    box.innerHTML = `<div class="card" style="margin-top:16px;padding:18px;box-shadow:inset 0 0 0 1px rgba(201,157,252,.35)"><b style="display:block;font-weight:600">One-time setup</b><p class="small" style="margin:6px 0 12px">Android needs two permissions so Safe Mode can cover other apps. You choose to give them, and you can take them back in Settings.</p><div class="stack" style="gap:8px" data-rows></div></div>`;
-    const rows = [["usage", "Usage access", "Lets Elah see which app is open, and nothing else.", () => nativeSafe.openUsage()], ["overlay", "Display over other apps", "Lets Elah cover an app while Safe Mode is on.", () => nativeSafe.openOverlay()]];
+    box.innerHTML = `<div class="card" style="margin-top:16px;padding:18px;box-shadow:inset 0 0 0 1px rgba(201,157,252,.35)"><b style="display:block;font-weight:600">One-time setup</b><p class="small" style="margin:6px 0 12px">${isIOS ? "Safe Mode uses Apple's Screen Time. You approve it once with Face ID or your passcode, and you can turn it off in Settings." : "Android needs two permissions so Safe Mode can cover other apps. You choose to give them, and you can take them back in Settings."}</p><div class="stack" style="gap:8px" data-rows></div></div>`;
+    const rows = isIOS
+      ? [["usage", "Allow Screen Time access", "Lets Elah pause apps while Safe Mode is on.", () => nativeSafe.openUsage()], ["overlay", "Choose apps that stay open", "Pick Messages and Elah. Phone and emergency calls always work.", () => nativeSafe.openOverlay()]]
+      : [["usage", "Usage access", "Lets Elah see which app is open, and nothing else.", () => nativeSafe.openUsage()], ["overlay", "Display over other apps", "Lets Elah cover an app while Safe Mode is on.", () => nativeSafe.openOverlay()]];
     rows.forEach(([k, t, d, fn]) => {
-      const on = !!st?.[k];
-      const r = h(`<button class="list-opt" ${on ? 'aria-pressed="true" disabled' : ""} style="min-height:64px;padding:10px 14px"><span><b style="display:block;font-weight:600"></b><span class="tiny" style="display:block;margin-top:2px"></span></span>${on ? `<span class="tick">${icon("check")}</span>` : `<span class="tag lav">Allow</span>`}</button>`);
+      const on = !!st?.[k] && !(isIOS && k === "overlay");
+      const r = h(`<button class="list-opt" ${on ? 'aria-pressed="true" disabled' : ""} style="min-height:64px;padding:10px 14px"><span><b style="display:block;font-weight:600"></b><span class="tiny" style="display:block;margin-top:2px"></span></span>${on ? `<span class="tick">${icon("check")}</span>` : `<span class="tag lav">${isIOS && st?.[k] ? "Change" : "Allow"}</span>`}</button>`);
       r.querySelector("b").textContent = t; r.querySelector(".tiny").textContent = d; r.onclick = fn;
       box.querySelector("[data-rows]").append(r);
     });
@@ -157,6 +160,8 @@ export function safe({ minutes } = {}) {
     el.querySelector("[data-r]")?.addEventListener("click", () => render());
   }
 
+  // The iPhone app reports here if Screen Time refused to start Safe Mode.
+  window.elahSafeFailed = msg => { S.safe = null; save(); toast(msg || "Safe Mode couldn't start.", "help"); render(); };
   render();
   return scr;
 }

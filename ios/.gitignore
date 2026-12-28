@@ -1,0 +1,7 @@
+Elah.xcodeproj/
+Config.local.xcconfig
+www/
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/

@@ -1,0 +1,4 @@
+// Defaults. ./setup.sh writes your own bundle ID and Apple team into Config.local.xcconfig (not committed).
+ELAH_BUNDLE_ID = app.elah.example
+DEVELOPMENT_TEAM =
+#include? "Config.local.xcconfig"

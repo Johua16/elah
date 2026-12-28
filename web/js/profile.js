@@ -5,7 +5,7 @@ import { EMOTIONS, TRIGGERS, JOURNAL_TYPES } from "./data.js";
 import { clock24 } from "./widgets.js";
 import { wordmark } from "./onboarding.js";
 import { partnerSheet } from "./rescue.js";
-import { isNative, pin, setNightGuard } from "./native.js";
+import { isNative, isIOS, pin, setNightGuard } from "./native.js";
 
 const row = (t, s, ic, extra = "") => `<button class="setrow" ${extra}><span class="badge sm">${icon(ic)}</span><span class="tx"><b>${esc(t)}</b>${s ? `<span>${esc(s)}</span>` : ""}</span>${icon("next", "chev")}</button>`;
 const sw = (t, s, on, key) => `<div class="setrow"><span class="tx"><b>${esc(t)}</b>${s ? `<span>${esc(s)}</span>` : ""}</span><button class="switch" role="switch" aria-checked="${on}" data-sw="${key}" aria-label="${esc(t)}"></button></div>`;
@@ -20,10 +20,10 @@ export function profile() {
     ${row("Message for a difficult day", P.message ? "Saved" : "Not written yet", "journal", "data-msg")}
     ${row("Accountability partner", P.partner.name ? P.partner.name + (P.partner.role ? " · " + P.partner.role : "") : "Optional. You control what's shared", "person", "data-pt")}
     <div class="sect"><h3>Protection</h3></div>
-    ${row("Protection settings", isNative ? (S.protect.pin ? "Screen pinning during pauses · on" : "Screen pinning during pauses · off") : "Apps, websites and schedules · simulated", "shield", "data-prot")}
+    ${row("Protection settings", isIOS ? "Safe Mode with Screen Time" : isNative ? (S.protect.pin ? "Screen pinning during pauses · on" : "Screen pinning during pauses · off") : "Apps, websites and schedules · simulated", "shield", "data-prot")}
     ${row("Safe Mode", isNative ? "Lock everything except calls and texts" : "Best in the Android app", "shield", "data-safe")}
     ${row("Night Guard", S.protect.night ? "On · " + rangesLabel(S.protect.nightHours) : "Off", "moon", "data-ng")}
-    ${isNative ? "" : row("Lock your phone to Elah now", "Guided Access (iPhone) or App pinning (Android)", "lock", "data-pin")}
+    ${isNative && !isIOS ? "" : row("Lock your phone to Elah now", "Guided Access (iPhone) or App pinning (Android)", "lock", "data-pin")}
     <div class="sect"><h3>Privacy</h3></div>
     ${row("Where your journey is kept", S.prefs.storage === "account" ? (app.native ? "On this phone, encrypted" : "On your Claude account") : "Only this session", "lock", "data-store")}
     ${sw("App lock", "Face ID or fingerprint · simulated in this prototype", S.prefs.appLock, "appLock")}
@@ -102,7 +102,7 @@ export function profile() {
 function storageSheet() {
   const S = app.S;
   sheet({
-    title: "Where your journey is kept", html: `<div class="stack" data-o></div><p class="tiny" style="margin-top:14px">Elah never sends your entries to analytics or advertisers. ${app.native ? "The Android app has no internet permission." : "Nothing is stored in this browser's local storage."}</p>`,
+    title: "Where your journey is kept", html: `<div class="stack" data-o></div><p class="tiny" style="margin-top:14px">Elah never sends your entries to analytics or advertisers. ${isIOS ? "The iPhone app never connects to the internet." : app.native ? "The Android app has no internet permission." : "Nothing is stored in this browser's local storage."}</p>`,
     mount: (s, cl) => {
       [["account", app.native ? "On this phone" : "On my Claude account", app.native ? "Encrypted with a key in your phone's secure hardware. Never leaves the device." : app.remote ? "Saved privately under your sign-in. Only you can read it. Not end-to-end encrypted." : "Not available in this view."], ["session", "Only this session", "Nothing is saved. Close the page and it's gone."]].forEach(([k, t, d]) => {
         const b = h(`<button class="list-opt" aria-pressed="${S.prefs.storage === k}"><span><b style="display:block;font-weight:600"></b><span class="tiny" style="display:block;margin-top:4px"></span></span><span class="tick">${icon("check")}</span></button>`);
@@ -181,6 +181,7 @@ export function protection() {
 }
 // Android: real screen pinning during pauses, with the phone's own consent prompt.
 function nativeProtection() {
+  if (isIOS) return iosProtection();
   const S = app.S, Pr = S.protect;
   if (Pr.pin == null) Pr.pin = false;
   const el = h(`<section class="view" aria-label="Protection"><div class="top"><button class="iconbtn" data-back aria-label="Back">${icon("back")}</button><span class="ttl" style="font-weight:600">Protection</span><span style="width:44px"></span></div>
@@ -196,6 +197,25 @@ function nativeProtection() {
   const scr = { el }; wireBack(el, scr);
   el.querySelector("[data-sw]").onclick = e => { Pr.pin = !Pr.pin; e.currentTarget.setAttribute("aria-checked", Pr.pin); save(); haptic(); toast(Pr.pin ? "Pauses will pin the screen" : "Pauses won't pin the screen", "lock"); };
   el.querySelector("[data-set]").onclick = () => pin.settings();
+  return scr;
+}
+
+// iPhone: Safe Mode (Screen Time) is the lock. Guided Access is there for locking to one app.
+function iosProtection() {
+  const el = h(`<section class="view" aria-label="Protection"><div class="top"><button class="iconbtn" data-back aria-label="Back">${icon("back")}</button><span class="ttl" style="font-weight:600">Protection</span><span style="width:44px"></span></div>
+   <div class="scroll pad" style="padding-bottom:40px">
+    <div class="card" style="text-align:center;padding:26px 20px"><span class="badge lav" style="margin:0 auto 12px">${icon("shield")}</span><h2 class="h3">Safe Mode is your lock</h2><p class="small" style="margin:8px 0 16px">It uses Apple's Screen Time to pause every app except Phone, Messages and the apps you choose, for 15 to 30 minutes.</p><button class="btn block" data-safe>Open Safe Mode</button></div>
+    <div class="sect"><h3>Make it harder to undo</h3></div>
+    <p class="small" style="margin-top:-6px">In Settings → Screen Time, choose "Lock Screen Time Settings" and let a trusted friend set the passcode. Then turning off Elah's Screen Time access needs their passcode.</p>
+    <div class="sect"><h3>Lock to Elah only</h3></div>
+    <p class="small" style="margin-top:-6px">Guided Access keeps the iPhone inside one app, with a time limit you set.</p>
+    <button class="btn soft block" data-ga style="margin-top:12px">How to use Guided Access</button>
+    <div class="sect"><h3>Good to know</h3></div>
+    <div class="small" style="display:grid;gap:10px"><p style="margin:0">The Phone app and emergency calls are never blocked.</p><p style="margin:0">Safe Mode ends on time even if Elah is closed or the phone restarts.</p><p style="margin:0">Elah never sees which apps you use. Screen Time keeps that private.</p></div>
+   </div></section>`);
+  const scr = { el }; wireBack(el, scr);
+  el.querySelector("[data-safe]").onclick = () => { close(scr, { instant: true }); open("safe"); };
+  el.querySelector("[data-ga]").onclick = pinSheet;
   return scr;
 }
 

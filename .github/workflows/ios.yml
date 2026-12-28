@@ -1,0 +1,22 @@
+# Checks that the iPhone app compiles (for the simulator, unsigned) whenever ios/ or web/ changes.
+name: iOS build
+on:
+  push:
+    paths: ["ios/**", "web/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && ./sync-web.sh && xcodegen generate
+      - name: Build for the simulator
+        run: |
+          cd ios
+          xcodebuild -project Elah.xcodeproj -scheme Elah -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+          exit ${PIPESTATUS[0]}

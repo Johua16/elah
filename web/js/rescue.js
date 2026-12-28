@@ -5,7 +5,7 @@ import { icon, ner } from "./art.js";
 import { VERSES, PRAYERS } from "./data.js";
 import { activities } from "./plan.js";
 import { speak, stopAudio } from "./audio.js";
-import { isNative, pin, shareText, keepAwake } from "./native.js";
+import { isNative, isIOS, pin, shareText, keepAwake } from "./native.js";
 
 const PHASES = [
   { to: 2, name: "Settle", mode: "breathe", say: "Breathe slowly. If you can, move away from anything triggering." },
@@ -26,7 +26,7 @@ export function rescue({ rect, minutes = 30 } = {}) {
   }
   const A = S.active;
   let mode = null, manual = 0, phaseIdx = -1, vi = Math.floor(Math.random() * RESCUE_VERSES.length), pi = 0, breathT = null, prayT = null, tick = null, finished = false;
-  const pinned = isNative && S.protect.pin ? (pin.start(), true) : false;
+  const pinned = isNative && !isIOS && S.protect.pin ? (pin.start(), true) : false;
   if (isNative) keepAwake(true);
   if (pinned) setTimeout(() => { if (!finished && !pin.active()) toast("The screen isn't pinned. You can turn on App pinning in Protection settings.", "lock"); }, 4000);
   const protectOn = !isNative && (S.protect.apps.length || S.protect.sites.length || S.protect.cats.length);
