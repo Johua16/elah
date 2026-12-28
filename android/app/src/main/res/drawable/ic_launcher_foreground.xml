@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Elah mark: an open ring of light with one bright point resting in the gap. No words, so the app stays private on the home screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- soft halo -->
+    <path android:pathData="M54,54m-27,0a27,27 0,1 1,54 0a27,27 0,1 1,-54 0"
+        android:strokeWidth="7" android:strokeColor="#26C99DFC" android:fillColor="#00000000" />
+    <!-- the ring, open at the top right -->
+    <path android:pathData="M64.9,29.3 A27,27 0,1 1,43.1 29.3"
+        android:strokeWidth="2.6" android:strokeLineCap="round" android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor" xmlns:aapt="http://schemas.android.com/aapt">
+            <gradient android:type="sweep" android:centerX="54" android:centerY="54"
+                android:startColor="#FFC99DFC" android:centerColor="#FFFF9670" android:endColor="#FF5E78F3" />
+        </aapt:attr>
+    </path>
+    <!-- the point of light -->
+    <path android:pathData="M54,27m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" android:fillColor="#40FFFFFF" />
+    <path android:pathData="M54,27m-2.8,0a2.8,2.8 0,1 1,5.6 0a2.8,2.8 0,1 1,-5.6 0" android:fillColor="#FFFFFFFF" />
+</vector>

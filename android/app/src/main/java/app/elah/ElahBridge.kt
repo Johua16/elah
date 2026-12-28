@@ -1,0 +1,92 @@
+package app.elah
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.view.WindowManager
+import android.webkit.JavascriptInterface
+import java.util.Locale
+
+/** What the Elah web app can ask of the phone. Every method is called from JavaScript as ElahNative.x(). */
+class ElahBridge(private val activity: MainActivity) {
+    private val store = SecureStore(activity)
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var pending: Pair<String, Float>? = null
+
+    private fun ui(block: () -> Unit) = activity.runOnUiThread(block)
+
+    // ---- Encrypted, on-device storage ----
+    @JavascriptInterface fun storeGet(): String? = store.read()
+    @JavascriptInterface fun storeSet(json: String): Boolean = try { store.write(json); true } catch (e: Exception) { false }
+    @JavascriptInterface fun storeDelete(): Boolean { store.delete(); NightGuard.clear(activity); return true }
+
+    // ---- Screen pinning during a pause (Android asks the person to confirm) ----
+    @JavascriptInterface fun startPin() = ui { try { if (!activity.isPinned()) activity.startLockTask() } catch (_: Exception) {} }
+    @JavascriptInterface fun stopPin() = ui { try { if (activity.isPinned()) activity.stopLockTask() } catch (_: Exception) {} }
+    @JavascriptInterface fun isPinned(): Boolean = activity.isPinned()
+    @JavascriptInterface fun openPinSettings() = ui {
+        try { activity.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }
+        catch (_: Exception) { activity.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+    }
+
+    @JavascriptInterface fun keepAwake(on: Boolean) = ui {
+        if (on) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    // ---- Night Guard reminders ----
+    @JavascriptInterface fun setNightGuard(on: Boolean, hoursCsv: String, discreet: Boolean) {
+        val hours = hoursCsv.split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in 0..23 }.toSet()
+        NightGuard.save(activity, on, hours, discreet)
+        if (on && Build.VERSION.SDK_INT >= 33 &&
+            activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ui { activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7) }
+        }
+    }
+
+    // ---- Share sheet: the person picks the app and the recipient. Nothing is sent automatically. ----
+    @JavascriptInterface fun shareText(text: String): Boolean {
+        ui {
+            val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
+            activity.startActivity(Intent.createChooser(send, "Send with"))
+        }
+        return true
+    }
+
+    // ---- Read Scripture and prayers aloud with the phone's own voice ----
+    @JavascriptInterface fun speak(text: String, rate: Double): Boolean {
+        ui {
+            val engine = tts
+            if (engine == null) {
+                pending = text to rate.toFloat()
+                tts = TextToSpeech(activity) { status ->
+                    ttsReady = status == TextToSpeech.SUCCESS
+                    if (ttsReady) {
+                        tts?.language = Locale.getDefault()
+                        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                            override fun onStart(id: String?) {}
+                            override fun onDone(id: String?) = done()
+                            @Deprecated("Deprecated in Java") override fun onError(id: String?) = done()
+                        })
+                        pending?.let { (t, r) -> say(t, r) }
+                    } else done()
+                    pending = null
+                }
+            } else if (ttsReady) say(text, rate.toFloat())
+        }
+        return true
+    }
+    private fun say(text: String, rate: Float) {
+        tts?.setSpeechRate(rate)
+        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "elah")
+    }
+    private fun done() = ui { activity.web.evaluateJavascript("window.elahSpoke && window.elahSpoke()", null) }
+    @JavascriptInterface fun stopSpeaking() = ui { tts?.stop() }
+
+    fun shutdown() { tts?.shutdown(); tts = null }
+}
