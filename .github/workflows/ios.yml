@@ -27,3 +27,31 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build | tail -20
           exit ${PIPESTATUS[0]}
+
+  launch:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the free version for the simulator
+        run: |
+          brew install xcodegen
+          cd ios && ./sync-web.sh && xcodegen generate --spec project-free.yml
+          xcodebuild -project Elah.xcodeproj -scheme Elah -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build | tail -5
+          exit ${PIPESTATUS[0]}
+      - name: Open Elah and check it keeps running
+        run: |
+          cd ios
+          APP=$(find build/Build/Products -maxdepth 2 -name Elah.app | head -1)
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')][0])")
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b >/dev/null
+          xcrun simctl install "$UDID" "$APP"
+          BID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
+          xcrun simctl launch "$UDID" "$BID" || echo "::error::launch command failed"
+          sleep 25
+          if xcrun simctl spawn "$UDID" launchctl list | grep -q "$BID"; then echo "::notice::Elah is still running after 25 seconds"; else echo "::error::Elah is not running after 25 seconds"; fi
+          xcrun simctl io "$UDID" screenshot shot.png || true
+          LOGS=$(xcrun simctl spawn "$UDID" log show --last 2m --style compact --predicate 'process == "Elah" AND (messageType == error OR messageType == fault)' 2>/dev/null | tail -25)
+          [ -n "$LOGS" ] && echo "::warning::$(echo "$LOGS" | sed 's/%/%25/g' | awk 1 ORS='%0A')"
+          python3 ../.github/crashinfo.py
