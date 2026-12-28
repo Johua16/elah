@@ -1,0 +1,50 @@
+# Free-account version of Elah for iPhone: everything except the Screen Time Safe Mode lock.
+# Made by ./setup.sh when you answer that you're not in the paid Apple Developer Program.
+# Xcode project for Elah on iPhone. Generate it with ./setup.sh (it runs XcodeGen), then open Elah.xcodeproj.
+name: Elah
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "2"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+targets:
+  Elah:
+    type: application
+    platform: iOS
+    sources:
+      - Elah
+      - Shared
+      - path: www
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(ELAH_BUNDLE_ID)
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_CFBundleDisplayName: Elah
+    info:
+      path: Elah/Info.plist
+      properties:
+        CFBundleDisplayName: Elah
+        ElahAppGroup: group.$(ELAH_BUNDLE_ID)
+        ElahScreenTime: false
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIUserInterfaceStyle: Dark
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIViewControllerBasedStatusBarAppearance: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiresFullScreen: true
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationQueriesSchemes: [tel, sms]
+

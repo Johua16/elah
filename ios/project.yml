@@ -35,6 +35,7 @@ targets:
       properties:
         CFBundleDisplayName: Elah
         ElahAppGroup: group.$(ELAH_BUNDLE_ID)
+        ElahScreenTime: true
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIUserInterfaceStyle: Dark

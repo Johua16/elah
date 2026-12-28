@@ -20,3 +20,10 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build | tail -40
           exit ${PIPESTATUS[0]}
+      - name: Build the free-account version
+        run: |
+          cd ios && xcodegen generate --spec project-free.yml
+          xcodebuild -project Elah.xcodeproj -scheme Elah -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -20
+          exit ${PIPESTATUS[0]}

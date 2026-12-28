@@ -14,6 +14,9 @@ export const safeActive = (S = app.S) => !!(S.safe && S.safe.end > Date.now());
 
 export function safe({ minutes } = {}) {
   const S = app.S;
+  // Full lock on Android, and on iPhone when this build has Screen Time. Otherwise Elah only, said plainly.
+  const LIMITED_IOS = isIOS && !!nativeSafe.status()?.unavailable;
+  const FULL = isNative && !LIMITED_IOS;
   const el = h(`<section class="view safe" aria-label="Safe Mode"></section>`);
   let orb = null, tick = null, hold = null, recheck = null;
   const scr = { el, destroy: () => { orb?.destroy(); clearInterval(tick); clearInterval(recheck); cancelHold(); document.removeEventListener("visibilitychange", onVis); } };
@@ -31,19 +34,19 @@ export function safe({ minutes } = {}) {
   function intro() {
     let len = minutes || S.prefs.safeLen || 20;
     if (!LENGTHS.includes(len)) len = 20;
-    const st = isNative ? nativeSafe.status() : null;
-    const ready = !isNative || (st && st.usage && st.overlay);
+    const st = FULL ? nativeSafe.status() : null;
+    const ready = !FULL || (st && st.usage && st.overlay);
     el.innerHTML = `<div class="top"><button class="iconbtn" data-back aria-label="Close">${icon("close")}</button><span class="ttl" style="font-weight:600">Safe Mode</span><span style="width:44px"></span></div>
       <div class="scroll pad" style="padding-bottom:30px">
         <div class="safe-hero"><span class="safe-shield">${icon("shield")}</span></div>
         <h1 class="h1 center" style="margin-top:6px">Lock your phone for a while.</h1>
-        <p class="lede center" style="margin:12px auto 0;max-width:32ch">${isNative ? "Everything is paused except calls and texts, until the time is up. Emergency calls always work." : "In the browser, Safe Mode can only keep Elah on screen. The Elah Android app locks everything except calls and texts."}</p>
+        <p class="lede center" style="margin:12px auto 0;max-width:32ch">${FULL ? "Everything is paused except calls and texts, until the time is up. Emergency calls always work." : LIMITED_IOS ? "This version of Elah keeps itself on screen and walks you through the time. The full phone lock needs Elah's Screen Time version." : "In the browser, Safe Mode can only keep Elah on screen. The Elah Android app locks everything except calls and texts."}</p>
         <div class="seg" style="margin-top:24px" data-len role="group" aria-label="How long">${LENGTHS.map(m => `<button data-m="${m}">${m} min</button>`).join("")}</div>
-        <div data-setup></div>
+        <div data-setup></div>${LIMITED_IOS ? `<div class="notice info" style="margin-top:16px">${icon("help")}<span>To lock every other app now, use iPhone Screen Time: Settings → Screen Time → Downtime → Turn On Until Tomorrow, with only Phone and Messages under Always Allowed.</span></div>` : ""}
         <div class="card" style="margin-top:16px;padding:18px"><p class="label" style="margin:0 0 10px">While Safe Mode is on</p>
           <div class="small" style="display:grid;gap:8px">
             <span class="row" style="gap:10px">${icon("phone")} Phone calls and texts stay open</span>
-            <span class="row" style="gap:10px">${icon("lock")} ${isIOS ? "Other apps and websites are covered by an Elah screen" : isNative ? "Other apps, the home screen and Settings are covered" : "Elah stays on this screen"}</span>
+            <span class="row" style="gap:10px">${icon("lock")} ${FULL && isIOS ? "Other apps and websites are covered by an Elah screen" : FULL ? "Other apps, the home screen and Settings are covered" : "Elah stays on this screen"}</span>
             <span class="row" style="gap:10px">${icon("timer")} Ending early takes a 10-second hold</span></div></div>
       </div>
       <div style="padding:10px 22px calc(18px + var(--safe-b))"><button class="btn block safe-go" data-go ${ready ? "" : "disabled"}>${icon("shield")} Start Safe Mode · <span data-l>${len}</span> min</button></div>`;
@@ -52,7 +55,7 @@ export function safe({ minutes } = {}) {
     const sync = () => segs.forEach(b => b.setAttribute("aria-pressed", +b.dataset.m === len));
     segs.forEach(b => b.onclick = () => { len = +b.dataset.m; el.querySelector("[data-l]").textContent = len; sync(); haptic(4); });
     sync();
-    if (isNative && (!ready || isIOS)) setup(el.querySelector("[data-setup]"), st);
+    if (FULL && (!ready || isIOS)) setup(el.querySelector("[data-setup]"), st);
     el.querySelector("[data-go]").onclick = () => start(len);
   }
 
@@ -74,7 +77,7 @@ export function safe({ minutes } = {}) {
     S.prefs.safeLen = len;
     const now = Date.now();
     S.safe = { id: uid(), start: now, end: now + len * 60e3, len, recorded: false };
-    if (isNative) {
+    if (FULL) {
       const r = nativeSafe.start(len);
       if (r !== "ok") { S.safe = null; toast("Safe Mode couldn't start. Check the two permissions.", "help"); return render(); }
     }
@@ -86,13 +89,13 @@ export function safe({ minutes } = {}) {
   function running() {
     const P = S.profile.partner, phone = (P.phone || "").trim();
     let vi = Math.floor(Math.random() * VERSES.length), pi = 0;
-    el.innerHTML = `<div class="top"><span class="row" style="gap:8px"><span class="label" style="color:#fff;font-weight:600">Safe Mode</span><span class="protect-chip">${icon("lock")}${isNative ? "Phone locked" : "Elah only"}</span></span><span style="width:44px"></span></div>
+    el.innerHTML = `<div class="top"><span class="row" style="gap:8px"><span class="label" style="color:#fff;font-weight:600">Safe Mode</span><span class="protect-chip">${icon("lock")}${FULL ? "Phone locked" : "Elah only"}</span></span><span style="width:44px"></span></div>
       <div class="scroll" style="display:flex;flex-direction:column">
         <div class="stage" style="width:min(74vw,290px)"><canvas></canvas><div class="core"><div class="clock" data-c>20:00</div><div class="phase">left</div></div></div>
         <p class="center" data-p style="margin:0 30px;font:400 21px/1.3 var(--serif);min-height:56px;transition:opacity .6s"></p>
         <div class="pad"><div class="safe-grid" data-g></div>
           <div class="card" style="margin-top:14px;padding:18px;text-align:center" data-v><p class="verse" style="font-size:19px"></p><div class="ref"></div></div>
-          <p class="tiny center" style="margin:14px 0 0">${isNative ? "Other apps are covered until the timer ends. Emergency calls always work." : "Calls and texts open your phone's apps where the browser allows it."}</p></div>
+          <p class="tiny center" style="margin:14px 0 0">${FULL ? "Other apps are covered until the timer ends. Emergency calls always work." : "Calls and texts open your phone's apps where the browser allows it."}</p></div>
       </div>
       <div style="padding:10px 22px calc(18px + var(--safe-b))"><button class="hold" data-h aria-label="Hold for 10 seconds to end Safe Mode early"><i></i><span>Hold to end early</span></button></div>`;
     orb = new Orb(el.querySelector("canvas"), { state: "prayer", scale: .3 });
@@ -114,7 +117,7 @@ export function safe({ minutes } = {}) {
       orb.progress = Math.min(1, (Date.now() - S.safe.start) / (S.safe.end - S.safe.start));
       if (++n % 40 === 0) { pi++; showP(); }
       if (n % 120 === 0) { vi++; showV(); }
-      if (left <= 0) { if (isNative) nativeSafe.end(); finished(true); }
+      if (left <= 0) { if (FULL) nativeSafe.end(); finished(true); }
     };
     upd(); tick = setInterval(upd, 500);
     wireHold(el.querySelector("[data-h]"));
@@ -127,7 +130,7 @@ export function safe({ minutes } = {}) {
       label.textContent = "Keep holding… it's okay to stay";
       hold = setInterval(() => {
         const k = Math.min(1, (Date.now() - t0) / HOLD_MS); bar.style.transform = `scaleX(${k})`;
-        if (k >= 1) { cancelHold(); if (isNative) nativeSafe.end(); finished(false); }
+        if (k >= 1) { cancelHold(); if (FULL) nativeSafe.end(); finished(false); }
       }, 50);
     };
     const stop = () => { if (!hold) return; cancelHold(); bar.style.transform = "scaleX(0)"; label.textContent = "Hold to end early"; };

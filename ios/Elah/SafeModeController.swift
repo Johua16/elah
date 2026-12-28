@@ -10,16 +10,19 @@ import SwiftUI
 enum SafeModeController {
     static let activity = DeviceActivityName("elah.safe")
 
-    static var authorized: Bool { AuthorizationCenter.shared.authorizationStatus == .approved }
+    /// False in the free-account build, which can't use Screen Time.
+    static var available: Bool { Bundle.main.object(forInfoDictionaryKey: "ElahScreenTime") as? Bool ?? false }
+    static var authorized: Bool { available && AuthorizationCenter.shared.authorizationStatus == .approved }
 
     static func statusJSON() -> String {
         let s: [String: Any] = ["active": SafeShared.active, "endsAt": SafeShared.active ? SafeShared.endsAt : 0,
-                                "usage": authorized, "overlay": SafeShared.pickedAllowed]
+                                "usage": authorized, "overlay": SafeShared.pickedAllowed, "unavailable": !available]
         let d = (try? JSONSerialization.data(withJSONObject: s)) ?? Data("{}".utf8)
         return String(data: d, encoding: .utf8) ?? "{}"
     }
 
     @MainActor static func requestAuthorization() async -> Bool {
+        guard available else { return false }
         do { try await AuthorizationCenter.shared.requestAuthorization(for: .individual) } catch { return false }
         return authorized
     }
