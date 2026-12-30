@@ -5,7 +5,8 @@ import { EMOTIONS, TRIGGERS, JOURNAL_TYPES } from "./data.js";
 import { clock24 } from "./widgets.js";
 import { wordmark } from "./onboarding.js";
 import { partnerSheet } from "./rescue.js";
-import { isNative, isIOS, pin, setNightGuard } from "./native.js";
+import { riskWindow, syncNightGuard } from "./insights.js";
+import { isNative, isIOS, pin, setNightGuard, nativeAI } from "./native.js";
 
 const row = (t, s, ic, extra = "") => `<button class="setrow" ${extra}><span class="badge sm">${icon(ic)}</span><span class="tx"><b>${esc(t)}</b>${s ? `<span>${esc(s)}</span>` : ""}</span>${icon("next", "chev")}</button>`;
 const sw = (t, s, on, key) => `<div class="setrow"><span class="tx"><b>${esc(t)}</b>${s ? `<span>${esc(s)}</span>` : ""}</span><button class="switch" role="switch" aria-checked="${on}" data-sw="${key}" aria-label="${esc(t)}"></button></div>`;
@@ -31,6 +32,7 @@ export function profile() {
     ${sw("Hide day counts", "Keep the journey without the numbers", S.prefs.hideStreak, "hideStreak")}
     ${sw("Show Ner", "The companion appears in a few places", S.prefs.companion, "companion")}
     ${sw("Let Ner talk freely", "Replies written by Claude. Messages are sent to write them, not saved", !!S.prefs.aiConsent, "aiConsent")}
+    ${isIOS && nativeAI.available() ? row("Ner's free talk", nativeAI.ready() ? "Your Claude API key is saved on this iPhone" : "Add your Claude API key", "chat", "data-ai") : ""}
     ${sw("Reduce motion", "Calmer animations everywhere", S.prefs.reduced, "reduced")}
     ${row("Export my data", "Copy everything as JSON", "copy", "data-exp")}
     ${row("Delete all my data", "Remove everything, here and on your account", "trash", "data-del")}
@@ -71,6 +73,14 @@ export function profile() {
   });
   $("[data-prot]").onclick = () => open("protection");
   $("[data-ng]").onclick = () => open("nightguard");
+  el.querySelector("[data-ai]")?.addEventListener("click", () => sheet({
+    title: "Ner's free talk",
+    html: `<p class="lede center" style="margin:-4px 0 14px">Free replies are written by Claude, using your own API key. Messages go from this iPhone straight to Anthropic, and Elah doesn't save the conversation.</p><p class="small">Get a key at console.anthropic.com → API Keys. Each message costs about one or two US cents. The key stays in the iPhone Keychain and never leaves this phone except to Anthropic.</p><div class="stack" style="margin-top:16px"><button class="btn block" data-k>${nativeAI.ready() ? "Change my key" : "Add my key"}</button>${nativeAI.ready() ? `<button class="btn soft block" data-r>Remove my key</button>` : ""}</div>`,
+    mount: (s, cl) => {
+      s.querySelector("[data-k]").onclick = () => { cl(); nativeAI.askKey(); };
+      s.querySelector("[data-r]")?.addEventListener("click", () => { nativeAI.clearKey(); cl(); toast("Key removed"); });
+    }
+  }));
   $("[data-safe]").onclick = () => open("safe");
   $("[data-pin]")?.addEventListener("click", pinSheet);
   $("[data-store]").onclick = storageSheet;
@@ -102,7 +112,7 @@ export function profile() {
 function storageSheet() {
   const S = app.S;
   sheet({
-    title: "Where your journey is kept", html: `<div class="stack" data-o></div><p class="tiny" style="margin-top:14px">Elah never sends your entries to analytics or advertisers. ${isIOS ? "The iPhone app never connects to the internet." : app.native ? "The Android app has no internet permission." : "Nothing is stored in this browser's local storage."}</p>`,
+    title: "Where your journey is kept", html: `<div class="stack" data-o></div><p class="tiny" style="margin-top:14px">Elah never sends your entries to analytics or advertisers. ${isIOS ? "The iPhone app only connects to the internet when you talk freely with Ner, and then only to Anthropic." : app.native ? "The Android app has no internet permission." : "Nothing is stored in this browser's local storage."}</p>`,
     mount: (s, cl) => {
       [["account", app.native ? "On this phone" : "On my Claude account", app.native ? "Encrypted with a key in your phone's secure hardware. Never leaves the device." : app.remote ? "Saved privately under your sign-in. Only you can read it. Not end-to-end encrypted." : "Not available in this view."], ["session", "Only this session", "Nothing is saved. Close the page and it's gone."]].forEach(([k, t, d]) => {
         const b = h(`<button class="list-opt" aria-pressed="${S.prefs.storage === k}"><span><b style="display:block;font-weight:600"></b><span class="tiny" style="display:block;margin-top:4px"></span></span><span class="tick">${icon("check")}</span></button>`);
@@ -230,9 +240,18 @@ export function nightguard() {
    <div class="scroll pad" style="padding-bottom:40px"><h1 class="h1">Create space for peaceful nights.</h1><p class="lede" style="margin-top:10px">Choose your harder hours. Elah gets ready before they arrive.</p>
    <div data-c style="margin-top:20px"></div>
    ${sw("Night Guard", "Calm home screen, a reminder before it starts", Pr.night, "night")}
+   <div data-auto></div>
    <div class="notice info" style="margin-top:16px">${icon("help")}<span>${isNative ? "Elah sends a quiet reminder 15 minutes before your guarded hours begin. With discreet notifications on, it only says “A moment for you”." : "In this prototype, Night Guard changes Elah's home screen during these hours. In the Android app it also sends a quiet reminder before they begin."}</span></div></div></section>`);
   const scr = { el }; wireBack(el, scr);
   el.querySelector("[data-c]").append(clock24(Pr.nightHours, v => { Pr.nightHours = v; save(); setNightGuard(Pr.night, v, S.prefs.discreet); }, { bgEl: el, label: "Tap or drag to set your guarded hours" }));
+  const w = riskWindow(S), auto = h(`<div class="setrow"><span class="tx"><b>Follow my patterns</b><span></span></span><button class="switch" role="switch" aria-checked="${!!S.prefs.autoGuard}" aria-label="Follow my patterns"></button></div>`);
+  auto.querySelector(".tx span").textContent = w ? `Elah adds your hardest hours (${w.range}) when it notices them. It never removes hours you chose.` : "When Elah notices your hardest hours, it adds them here. It never removes hours you chose.";
+  auto.querySelector("button").onclick = e => {
+    S.prefs.autoGuard = !S.prefs.autoGuard; e.currentTarget.setAttribute("aria-checked", S.prefs.autoGuard);
+    const g = syncNightGuard(S); save();
+    if (g) { setNightGuard(true, Pr.nightHours, S.prefs.discreet); toast("Added " + g.label, "moon"); close(scr, { instant: true }); open("nightguard"); }
+  };
+  el.querySelector("[data-auto]").append(auto);
   el.querySelector("[data-sw]").onclick = e => { Pr.night = !Pr.night; e.currentTarget.setAttribute("aria-checked", Pr.night); save(); setNightGuard(Pr.night, Pr.nightHours, S.prefs.discreet); toast(Pr.night ? "Night Guard is on" : "Night Guard is off", "moon"); };
   return scr;
 }

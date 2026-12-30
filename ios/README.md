@@ -42,7 +42,8 @@ request it at developer.apple.com/contact/request/family-controls-distribution.
 
 | Part | What it does |
 |---|---|
-| `Elah/WebViewController.swift` | Shows the web app from inside the app bundle (`elah://app/`). Every internet request is blocked. Bridges `window.ElahNative` for storage, Safe Mode, calls, texts, sharing, read-aloud and Night Guard. Hides the screen in the app switcher. |
+| `Elah/WebViewController.swift` | Shows the web app from inside the app bundle (`elah://app/`). Every internet request from the page is blocked. Bridges `window.ElahNative` for storage, Safe Mode, calls, texts, sharing, read-aloud, Night Guard and Ner's free talk. Hides the screen in the app switcher. |
+| `Elah/NerAI.swift` | Ner's free talk. Only after the person agrees, and only with their own Claude API key (typed into a secure iOS field, kept in the Keychain for this device only). Sends the conversation from the app straight to `api.anthropic.com` (model `claude-opus-5-6`, streaming, server-side fallbacks on). This is the app's only internet connection. |
 | `Elah/SecureStore.swift` | Your journey, sealed with AES-GCM. The key is in the Keychain, on this device only, and not in backups. |
 | `Elah/SafeModeController.swift` | Screen Time permission, Apple's app picker, starting and ending Safe Mode. |
 | `Shared/SafeModeShared.swift` | The shield settings and timer, shared with the extensions through the App Group. |

@@ -3,6 +3,8 @@ import { app, h, esc, save, open, tab, haptic, sheet, toast, goalDays, partOfDay
 import { Orb } from "./orb.js";
 import { icon, scene, daySymbol, ner } from "./art.js";
 import { INTENTIONS, MILESTONES } from "./data.js";
+import { riskNow, weekly } from "./insights.js";
+import { hourLabel } from "./core.js";
 
 const HEAD = {
   morning: ["Good morning", "What do you need for today?"],
@@ -59,6 +61,21 @@ export function home() {
   cards.append(atmo);
 
   const blocks = [];
+  const risk = riskNow(S);
+  if (risk) {
+    const rc = h(`<div class="card" style="margin-top:12px;padding:20px;background:linear-gradient(160deg,#1c1530,#111114);box-shadow:inset 0 0 0 1px rgba(201,157,252,.35)"><p class="label" style="margin:0 0 8px;color:var(--lav)">${risk.inside ? "A harder time for you" : "A harder time is coming up"}</p><p style="margin:0;font:400 20px/1.35 var(--serif)" data-t></p><p class="tiny" style="margin:8px 0 0" data-w></p><div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="pill safe-pill" data-sm>${icon("shield")}<span>Safe Mode now</span></button><button class="pill" data-p>${icon("breath")}<span>Pause</span></button><button class="link" data-z>Not now</button></div></div>`);
+    rc.querySelector("[data-t]").textContent = risk.inside ? "This is often when the pull is strongest for you. You don't have to wait for it." : `Your hardest stretch usually starts around ${hourLabel(risk.start)}. Get ahead of it.`;
+    rc.querySelector("[data-w]").textContent = `${risk.count} of your ${risk.total} difficult moments were between ${risk.label}${risk.today ? `, and ${risk.hardDayName}s have been harder` : ""}.`;
+    rc.querySelector("[data-sm]").onclick = () => open("safe");
+    rc.querySelector("[data-p]").onclick = () => open("rescue");
+    rc.querySelector("[data-z]").onclick = () => { S.prefs.riskSnooze = Date.now() + 4 * 3600e3; save(); rc.remove(); };
+    cards.append(rc);
+  }
+  if (Date.now() - S.created > 6 * DAY && Date.now() - (S.prefs.weekSeen || 0) > 7 * DAY && !weekly(S).empty) {
+    const wk = h(`<button class="card tap" style="margin-top:12px;display:flex;align-items:center;gap:14px"><span class="badge sm lav">${icon("calendar")}</span><span style="flex:1;text-align:left"><b style="display:block;font-weight:600">Your week is ready</b><span class="tiny">What went well, what helped, and one thing for next week</span></span>${icon("next")}</button>`);
+    wk.onclick = () => open("week");
+    cards.append(wk);
+  }
   if (P.message) {
     const m = h(`<div class="card" style="margin-top:12px;background:linear-gradient(160deg,#1a1524,#111114)"><p class="label" style="margin:0 0 10px">A message from you, for a hard day</p><p class="verse" style="font-size:21px"></p></div>`);
     m.querySelector(".verse").textContent = "“" + P.message + "”"; blocks.push(["msg", m]);

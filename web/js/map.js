@@ -3,6 +3,7 @@ import { app, h, esc, save, open, close, haptic, toast, goalDays, longest, align
 import { icon, ner, daySymbol } from "./art.js";
 import { ringViz } from "./widgets.js";
 import { Orb } from "./orb.js";
+import { whatHelps, feelingsBefore, riskWindow } from "./insights.js";
 import { ACHIEVEMENTS, MILESTONES, VERSES } from "./data.js";
 
 let range = "week";
@@ -23,13 +24,14 @@ export function mapTab() {
   const d = goalDays();
 
   const el = h(`<div class="view"><div class="scroll tabpage">
-    <div class="top" style="padding-left:22px;padding-right:22px"><h1 class="h1">Freedom Map</h1><button class="pill" data-streak>${icon("sparkle")}<span>Milestones</span></button></div>
+    <div class="top" style="padding-left:22px;padding-right:22px"><h1 class="h1">Freedom Map</h1><span class="row" style="gap:8px"><button class="pill" data-week>${icon("calendar")}<span>Your week</span></button><button class="pill" data-streak>${icon("sparkle")}<span>Milestones</span></button></span></div>
     <div class="pad"><div class="seg" role="group" aria-label="Time range"><button data-r="week">This week</button><button data-r="month">30 days</button><button data-r="all">All time</button></div></div>
     <div data-ring style="margin-top:14px"></div><div class="center" data-delta style="margin-top:16px"></div>
     <div class="pad"><div class="statrow" style="margin-top:26px"><div><span class="num">${pauses.length}</span><span class="label">Pauses completed</span></div><div><span class="num">${mins}</span><span class="label">Minutes of reflection</span></div><div><span class="num">${cks.length}</span><span class="label">Check-ins</span></div></div>
     <div data-body></div></div></div></div>`);
   el.querySelectorAll("[data-r]").forEach(b => { b.setAttribute("aria-pressed", b.dataset.r === range); b.onclick = () => { range = b.dataset.r; app.renderTab("map", true); }; });
   el.querySelector("[data-streak]").onclick = () => open("streak");
+  el.querySelector("[data-week]").onclick = () => open("week");
   el.querySelector("[data-ring]").append(S.prefs.hideStreak
     ? ringViz({ value: pauses.length, max: Math.max(5, pauses.length + 2), label: "Pauses completed", sub: range === "week" ? "This week" : range === "month" ? "Last 30 days" : "All time" })
     : ringViz({ value: d, max: nextMilestone(d), label: "Days aligned", sub: `Next milestone: ${nextMilestone(d)} days` }));
@@ -56,6 +58,10 @@ export function mapTab() {
   const good = pauses.filter(x => x.outcome === "passed" || x.outcome === "control");
   const modeC = count(good.flatMap(x => x.modes || []));
   if (modeC.length && modeC[0][1] >= 2) ins.push([`${MODE_NAMES[modeC[0][0]] || modeC[0][0]} was part of ${modeC[0][1]} of the ${good.length} pauses where you said the urge passed or you felt more in control.`, null]);
+  const fb = feelingsBefore(S);
+  if (fb) ins.push([`Feeling ${fb.label} came before an urge ${fb.count} times. When you notice it, that's a good moment for a check-in or a call.`, ["Check in now", () => open("checkin")]]);
+  const rw = riskWindow(S);
+  if (rw && !(S.protect.night && rw.hours.every(x => S.protect.nightHours.includes(x)))) ins.push([`Night Guard doesn't cover ${rw.range} yet, your hardest stretch.`, ["Let Night Guard follow my patterns", () => open("nightguard")]]);
   if (!ins.length) B.append(h(`<div class="card center" style="padding:26px 20px">${ner("think", 72)}<p class="h3" style="margin-top:8px">Not enough yet to see patterns.</p><p class="small" style="margin:8px 0 0">After a few check-ins and pauses, insights will appear here, based only on what you record.</p></div>`));
   ins.forEach(([t, act]) => { const c = h(`<div class="insight" style="margin-bottom:10px"><p></p></div>`); c.querySelector("p").textContent = t; if (act) { const b = h(`<button class="link" style="padding:0;margin-top:8px;color:var(--lav)"></button>`); b.textContent = act[0] + " ›"; b.onclick = act[1]; c.append(b); } B.append(c); });
   B.append(h(`<details style="margin-top:10px"><summary class="tiny" style="cursor:pointer;min-height:32px">How these insights work</summary><p class="small" style="margin-top:8px">Elah counts what you record: pauses, check-ins (tempted or strong feelings), and setbacks you note. It only shows a pattern when there's enough data, and it can't tell you why something happens. Patterns show what tends to happen together, not what causes it.</p></details>`));
@@ -99,9 +105,14 @@ export function mapTab() {
   sect("What helps you");
   const helps = count([...pauses.flatMap(x => (x.modes || []).map(m => MODE_NAMES[m] || m)), ...pauses.flatMap(x => x.did || [])]);
   const hp = h(`<div class="card" style="padding:6px 18px"></div>`);
-  if (!helps.length) hp.append(h(`<p class="small" style="padding:14px 0;margin:0">After you finish a pause, the practices you used will show up here. You chose: ${esc(S.profile.grounding.join(", ") || "nothing yet")}.</p>`));
-  helps.slice(0, 5).forEach(([t, n]) => { const r = h(`<div class="influ"><div class="hd"><b style="font-weight:500"></b><span class="n">${n}</span></div>${segbar(n, helps[0][1], "#C99DFC")}</div>`); r.querySelector("b").textContent = t; hp.append(r); });
-  B.append(hp);
+  const ranked = whatHelps(S);
+  if (ranked.length) {
+    ranked.slice(0, 5).forEach((t, i) => { const r = h(`<div class="influ"><div class="hd"><b style="font-weight:500"></b><span class="n">${t.good}/${t.uses}</span><span class="tg" style="color:${i ? "var(--ink3)" : "var(--lav)"}">${i ? "" : "Helps you most"}</span></div>${segbar(t.good, t.uses, "#C99DFC")}</div>`); r.querySelector("b").textContent = t.label; hp.append(r); });
+    hp.append(h(`<p class="tiny" style="margin:4px 0 12px">How many times the urge passed, or you felt more in control, when you used it. Elah suggests these first in a pause.</p>`));
+    B.append(hp);
+  } else if (!helps.length) hp.append(h(`<p class="small" style="padding:14px 0;margin:0">After you finish a pause, the practices you used will show up here. You chose: ${esc(S.profile.grounding.join(", ") || "nothing yet")}.</p>`));
+  if (!ranked.length) helps.slice(0, 5).forEach(([t, n]) => { const r = h(`<div class="influ"><div class="hd"><b style="font-weight:500"></b><span class="n">${n}</span></div>${segbar(n, helps[0][1], "#C99DFC")}</div>`); r.querySelector("b").textContent = t; hp.append(r); });
+  if (!ranked.length) B.append(hp);
 
   // Progress
   sect("Your progress");

@@ -4,6 +4,8 @@ import { icon, ner } from "./art.js";
 import { activities } from "./plan.js";
 import { partnerSheet } from "./rescue.js";
 import { VERSES } from "./data.js";
+import { patternsBrief } from "./insights.js";
+import { isIOS, nativeAI } from "./native.js";
 import { sheet, toast } from "./core.js";
 
 // Each node: say (lines), verse (optional id), replies [[label, next | fn]]
@@ -85,15 +87,29 @@ export function chat({ start = "start" } = {}) {
   let hist = [], busy = false, ctrl = null;
   async function freeMode() {
     R.innerHTML = "";
-    const sample = await window.claude?.use?.("sample").catch?.(() => null) ?? null;
+    if (isIOS && nativeAI.available() && !nativeAI.ready()) return needKey();
+    const sample = isIOS && nativeAI.available() ? nativeAI.sample : await window.claude?.use?.("sample").catch?.(() => null) ?? null;
     if (!sample) { const m = h(`<div class="msg ner"></div>`); m.textContent = "Talking freely isn't available in this view, so let's keep to the guided conversation."; M.append(m); scroll(); return later(() => go("start"), 800); }
     if (!S.prefs.aiConsent) return consent(sample);
     composer(sample);
   }
+  // iPhone: Ner talks through the person's own Claude API key, added once.
+  function needKey() {
+    const c = h(`<div class="card" style="align-self:stretch;padding:20px;background:var(--s1)"><b style="display:block;font-weight:600">Talk freely on iPhone</b>
+      <p class="small" style="margin:10px 0 0">Ner's free replies are written by Claude. On iPhone, Elah uses your own Claude API key, so the conversation goes from this phone straight to Anthropic. A key costs a little per message (about one or two US cents).</p>
+      <p class="small" style="margin:8px 0 0">Get a key at console.anthropic.com → API Keys. Elah keeps it in the iPhone Keychain.</p>
+      <div class="stack" style="margin-top:16px"><button class="btn block" data-k>Add my Claude API key</button><button class="link" data-n>Stay with the guided conversation</button></div></div>`);
+    M.append(c); scroll();
+    c.querySelector("[data-k]").onclick = () => {
+      nativeAI.askKey();
+      let n = 0; const t = setInterval(() => { if (nativeAI.ready()) { clearInterval(t); c.remove(); freeMode(); } else if (++n > 240 || !c.isConnected) clearInterval(t); }, 500);
+    };
+    c.querySelector("[data-n]").onclick = () => { c.remove(); go("start"); };
+  }
   function consent(sample) {
     const c = h(`<div class="card" style="align-self:stretch;padding:20px;background:var(--s1)"><b style="display:block;font-weight:600">Before we talk freely</b>
       <ul class="small" style="margin:10px 0 0;padding-left:18px;display:grid;gap:6px">
-        <li>Ner's replies will be written by Claude, an AI made by Anthropic. Your messages, plus the triggers, motivations and helps from your plan, are sent to write them.</li>
+        <li>Ner's replies will be written by Claude, an AI made by Anthropic. Your messages, plus the triggers, motivations and helps from your plan and the patterns Elah has noticed (like your harder times), are sent to write them${isIOS ? ", from this iPhone straight to Anthropic" : ""}.</li>
         <li>Elah doesn't save this conversation. It's gone when you close it.</li>
         <li>Please leave out names, places and anything that could identify you or someone else.</li>
         <li>Ner is not a therapist, a doctor or a voice for God, and can get things wrong.</li></ul>
@@ -105,6 +121,7 @@ export function chat({ start = "start" } = {}) {
   function composer(sample) {
     el.querySelector(".composer")?.remove();
     const tag = el.querySelector(".top .tiny"); if (tag) tag.textContent = "Talking freely · replies by Claude";
+    const note = el.querySelector("[data-sc] > p.tiny"); if (note) note.textContent = "Replies are written by Claude, an AI. Ner isn't a therapist or a voice for God.";
     const comp = h(`<form class="composer"><button type="button" class="iconbtn" data-g aria-label="Back to guided conversation">${icon("list")}</button><input class="box" maxlength="600" placeholder="Say what's on your mind…" aria-label="Message to Ner" autocomplete="off"><button class="iconbtn" style="background:var(--lav);color:#170f24" aria-label="Send">${icon("next")}</button></form>`);
     el.append(comp); R.innerHTML = "";
     if (!hist.length) { const m = h(`<div class="msg ner"></div>`); m.textContent = "I'm listening. Take your time. What's going on?"; M.append(m); scroll(); }
@@ -137,7 +154,7 @@ export function chat({ start = "start" } = {}) {
       scroll();
     } catch (e) {
       bubble.classList.remove("typing");
-      bubble.textContent = e?.code === "rate_limited" ? "I need a short pause before I can reply. Try again in a minute, or use a guided option." : e?.code === "not_granted" ? "Talking freely was turned off for this page. The guided conversation still works." : e?.name === "AbortError" ? "…" : "I couldn't reply just now. Try again, or go back to the guided conversation.";
+      bubble.textContent = e?.code === "bad_key" ? "Your Claude API key wasn't accepted. You can change it in Profile → Ner's free talk." : e?.code === "no_credit" ? "Your Claude account is out of credit. You can add some at console.anthropic.com, or use a guided option." : e?.code === "network" ? "I can't reach the internet right now. The guided conversation still works offline." : e?.code === "refusal" ? "I can't help with that one here. If you're struggling right now, try a pause or reach out to someone you trust." : e?.code === "rate_limited" ? "I need a short pause before I can reply. Try again in a minute, or use a guided option." : e?.code === "not_granted" ? "Talking freely was turned off for this page. The guided conversation still works." : e?.name === "AbortError" ? "…" : "I couldn't reply just now. Try again, or go back to the guided conversation.";
       hist.pop();
     }
     busy = false;
@@ -170,7 +187,8 @@ How to reply:
 - You may add one action marker when it would truly help: [[action:pause]] (30-minute pause), [[action:reset]] (60-second breathing reset), [[action:pray]], [[action:partner]] (message someone they trust), [[action:journal]], [[action:checkin]], [[action:help]].
 - Put markers at the very end. At most one verse and one action per reply.
 - Don't ask for names, places or identifying details.
-What the person shared in their plan (use lightly, don't recite it): triggers: ${P.triggers.join(", ") || "not shared"}; what matters to them: ${P.motives.join(", ") || "not shared"}; what helps: ${P.grounding.join(", ") || "not shared"}. Time of day for them: ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`;
+What the person shared in their plan (use lightly, don't recite it): triggers: ${P.triggers.join(", ") || "not shared"}; what matters to them: ${P.motives.join(", ") || "not shared"}; what helps: ${P.grounding.join(", ") || "not shared"}. Time of day for them: ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.
+${patternsBrief(S)}`;
 }
 
 // Setback: compassionate, never shaming, never shared automatically.

@@ -64,8 +64,9 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
         let js = """
         (function(){
           var post = function(m, a){ window.webkit.messageHandlers.elah.postMessage({ m: m, a: a || [] }); };
-          var stored = \(storedJS), status = \(SafeModeController.statusJSON());
+          var stored = \(storedJS), status = \(SafeModeController.statusJSON()), aiReady = \(NerAI.shared.hasKey);
           window.__elahStatus = function(s){ status = s; };
+          window.__elahAIReady = function(b){ aiReady = !!b; };
           window.ElahNative = {
             platform: "ios",
             storeGet: function(){ return stored; },
@@ -83,7 +84,12 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
             openUsageSettings: function(){ post("authorize"); },
             openOverlaySettings: function(){ post("pickApps"); },
             dial: function(n){ post("dial", [String(n || "")]); },
-            textTo: function(n){ post("textTo", [String(n || "")]); }
+            textTo: function(n){ post("textTo", [String(n || "")]); },
+            aiReady: function(){ return aiReady; },
+            aiAskKey: function(){ post("aiAskKey"); },
+            aiClearKey: function(){ aiReady = false; post("aiClearKey"); },
+            aiSend: function(id, json){ post("aiSend", [String(id), String(json)]); },
+            aiCancel: function(id){ post("aiCancel", [String(id)]); }
           };
         })();
         """
@@ -119,6 +125,18 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
         case "safeEnd": SafeModeController.end(); pushStatus()
         case "dial": dial(str(0))
         case "textTo": open("sms:" + clean(str(0)))
+        case "aiAskKey": askForKey()
+        case "aiClearKey": NerAI.shared.clearKey(); js("window.__elahAIReady && window.__elahAIReady(false)")
+        case "aiCancel": NerAI.shared.cancel(id: str(0))
+        case "aiSend":
+            let id = str(0), idJS = jsString(str(0))
+            NerAI.shared.send(id: id, messagesJSON: str(1),
+                onText: { [weak self] t in self?.js("window.__elahAI && window.__elahAI(\(idJS), 'text', \(self?.jsString(t) ?? "''"))") },
+                onEnd: { [weak self] text, err in
+                    guard let self else { return }
+                    if let err { self.js("window.__elahAI && window.__elahAI(\(idJS), 'error', \(self.jsString(err)))") }
+                    else { self.js("window.__elahAI && window.__elahAI(\(idJS), 'done', \(self.jsString(text ?? "")))") }
+                })
         default: break
         }
     }
@@ -142,6 +160,25 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
         }
         host = UIHostingController(rootView: picker)
         if let host { present(host, animated: true) }
+    }
+
+    /// The key is typed into a secure iOS field, so it never passes through the web page.
+    private func askForKey() {
+        let alert = UIAlertController(title: "Your Claude API key",
+                                      message: "From console.anthropic.com → API Keys. It's kept in this iPhone's Keychain and only sent to Anthropic.",
+                                      preferredStyle: .alert)
+        alert.addTextField { f in f.isSecureTextEntry = true; f.placeholder = "sk-ant-…"; f.autocorrectionType = .no; f.autocapitalizationType = .none }
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Save", style: .default) { [weak self, weak alert] _ in
+            let ok = NerAI.shared.saveKey(alert?.textFields?.first?.text ?? "")
+            self?.js("window.__elahAIReady && window.__elahAIReady(\(ok))")
+            if !ok {
+                let bad = UIAlertController(title: "That doesn't look like a key", message: "Copy the whole key from console.anthropic.com and try again.", preferredStyle: .alert)
+                bad.addAction(UIAlertAction(title: "OK", style: .default))
+                self?.present(bad, animated: true)
+            }
+        })
+        present(alert, animated: true)
     }
 
     private func dial(_ number: String) {

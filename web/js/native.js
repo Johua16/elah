@@ -27,3 +27,26 @@ export const safe = {
 const openLink = href => { const a = document.createElement("a"); a.href = href; a.target = "_top"; a.rel = "noopener"; document.body.append(a); a.click(); a.remove(); };
 export const dial = number => { if (N) return call("dial", number || ""); openLink("tel:" + (number || "")); };
 export const textTo = number => { if (N) return call("textTo", number || ""); openLink("sms:" + (number || "")); };
+
+// Ner's free talk in the iPhone app. The request goes from the app itself (not this page) straight to Anthropic,
+// with the person's own Claude API key, which stays in the iPhone Keychain and is never visible to this page.
+const aiWait = {};
+if (N) window.__elahAI = (id, kind, data) => {
+  const w = aiWait[id]; if (!w) return;
+  if (kind === "text") return w.onText?.({ text: data });
+  delete aiWait[id];
+  if (kind === "done") w.resolve({ text: data });
+  else { const e = new Error(data || "error"); e.code = data; w.reject(e); }
+};
+export const nativeAI = {
+  available: () => typeof N?.aiSend === "function",
+  ready: () => call("aiReady") === true,
+  askKey: () => call("aiAskKey"),
+  clearKey: () => call("aiClearKey"),
+  sample: (messages, { onText, signal } = {}) => new Promise((resolve, reject) => {
+    const id = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    aiWait[id] = { resolve, reject, onText };
+    signal?.addEventListener("abort", () => { call("aiCancel", id); delete aiWait[id]; const e = new Error("aborted"); e.name = "AbortError"; reject(e); });
+    call("aiSend", id, JSON.stringify(messages));
+  })
+};

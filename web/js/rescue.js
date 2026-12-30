@@ -4,6 +4,7 @@ import { Orb } from "./orb.js";
 import { icon, ner } from "./art.js";
 import { VERSES, PRAYERS } from "./data.js";
 import { activities } from "./plan.js";
+import { bestOf, rankActivities } from "./insights.js";
 import { speak, stopAudio } from "./audio.js";
 import { isNative, isIOS, pin, shareText, keepAwake } from "./native.js";
 
@@ -46,8 +47,19 @@ export function rescue({ rect, minutes = 30 } = {}) {
   const modesEl = el.querySelector(".modes");
   MODES.forEach(([k, l, ic]) => { const b = h(`<button data-m="${k}" aria-pressed="false">${icon(ic)}<span>${l}</span></button>`); b.onclick = () => { manual = Date.now(); setMode(k); haptic(); }; modesEl.append(b); });
 
-  // Opening
+  // Opening, with what has helped this person before
   say.textContent = "I'm glad you came here. Let's get through this moment together.";
+  const bestMode = bestOf("mode", S), bestVerse = bestOf("verse", S);
+  if (bestVerse) { const i = RESCUE_VERSES.findIndex(v => v.id === bestVerse.id); if (i >= 0) vi = i; }
+  if (bestMode && bestMode.id !== "safe" && MODES.some(m => m[0] === bestMode.id)) {
+    setTimeout(() => {
+      if (finished || mode === bestMode.id) return;
+      const hint = h(`<button class="pill" style="margin:10px auto 0;display:flex;color:var(--lav);box-shadow:inset 0 0 0 1px rgba(201,157,252,.45)">${icon("sparkle")}<span></span></button>`);
+      hint.querySelector("span").textContent = `${bestMode.label} helped you ${bestMode.good} of ${bestMode.uses} times. Start there?`;
+      hint.onclick = () => { manual = Date.now(); hint.remove(); setMode(bestMode.id); };
+      say.after(hint); setTimeout(() => hint.remove(), 20000);
+    }, 2500);
+  }
 
   function stopTimers() { clearTimeout(breathT); clearTimeout(prayT); orb.setBreath(1); stopAudio(); }
   function setMode(k) {
@@ -66,7 +78,7 @@ export function rescue({ rect, minutes = 30 } = {}) {
       wrap.querySelector("[data-skip]").onclick = () => { manual = Date.now(); setMode("word"); };
     }
     if (k === "word") {
-      const show = () => { const v = RESCUE_VERSES[(vi % RESCUE_VERSES.length + RESCUE_VERSES.length) % RESCUE_VERSES.length]; wrap.querySelector(".verse").textContent = v.text; wrap.querySelector(".ref").textContent = v.ref + " · KJV"; };
+      const show = () => { const v = RESCUE_VERSES[(vi % RESCUE_VERSES.length + RESCUE_VERSES.length) % RESCUE_VERSES.length]; A.verses ||= []; if (!A.verses.includes(v.id)) { A.verses.push(v.id); save(); } wrap.querySelector(".verse").textContent = v.text; wrap.querySelector(".ref").textContent = v.ref + " · KJV"; };
       wrap.innerHTML = `<p class="verse"></p><div class="ref"></div><div class="row" style="justify-content:center;margin-top:14px"><button class="iconbtn" data-p aria-label="Previous verse">${icon("back")}</button><button class="pill" data-say>${icon("play")}<span>Listen</span></button><button class="iconbtn" data-n aria-label="Next verse">${icon("next")}</button></div>`;
       wrap.querySelector("[data-say]").onclick = e => { const v = RESCUE_VERSES[(vi % RESCUE_VERSES.length + RESCUE_VERSES.length) % RESCUE_VERSES.length]; speak(v.text + " " + v.ref + ".", e.currentTarget); };
       wrap.querySelector("[data-p]").onclick = () => { vi--; show(); }; wrap.querySelector("[data-n]").onclick = () => { vi++; show(); };
@@ -83,7 +95,7 @@ export function rescue({ rect, minutes = 30 } = {}) {
       wrap.querySelector("[data-sil]").onclick = () => { clearTimeout(prayT); l.textContent = "Rest here with God. No words needed."; orb.set("prayer"); };
     }
     if (k === "plan") {
-      const acts = activities(S), ph = PHASES[phaseIdx]?.name;
+      const acts = rankActivities(activities(S), S), ph = PHASES[phaseIdx]?.name;
       wrap.innerHTML = `<div data-top></div><div class="stack" style="text-align:left;margin-top:14px" data-a></div>`;
       const top = wrap.querySelector("[data-top]");
       if (ph === "Reconnect" && (P.message || P.motives.length)) {
@@ -93,7 +105,7 @@ export function rescue({ rect, minutes = 30 } = {}) {
       const list = wrap.querySelector("[data-a]");
       acts.slice(0, 3).forEach(a => { const b = h(`<button class="list-opt" aria-pressed="false"><span></span><span class="tick">${icon("check")}</span></button>`); b.firstChild.textContent = a; b.onclick = () => { const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", on); if (on) { A.did = (A.did || []).concat(a); save(); haptic(); } }; list.append(b); });
       const ppl = h(`<button class="list-opt"><span>${P.partner.name ? "Message " + esc(P.partner.name) : "Reach out to someone you trust"}</span>${icon("next", "chev")}</button>`);
-      ppl.onclick = () => partnerSheet("urge"); list.append(ppl);
+      ppl.onclick = () => { A.did ||= []; if (!A.did.includes("Reached out to someone")) A.did.push("Reached out to someone"); save(); partnerSheet("urge"); }; list.append(ppl);
       const sm = h(`<button class="list-opt"><span>Lock my phone with Safe Mode</span>${icon("next", "chev")}</button>`);
       sm.onclick = () => { record(false, "safe"); close(scr, { instant: true }); open("safe"); }; list.append(sm);
       if (S.prefs.companion) { const n = h(`<button class="list-opt"><span>Talk with Ner</span>${icon("next", "chev")}</button>`); n.onclick = () => open("chat", { start: "urge" }); list.append(n); }
@@ -125,7 +137,7 @@ export function rescue({ rect, minutes = 30 } = {}) {
 
   function record(done, outcome) {
     const secs = Math.round((Math.min(Date.now(), A.end) - A.start) / 1000);
-    S.sessions.push({ id: A.id, at: A.start, end: Date.now(), secs, done, outcome, modes: A.modes, did: A.did || [], kind: "pause" });
+    S.sessions.push({ id: A.id, at: A.start, end: Date.now(), secs, done, outcome, modes: A.modes, did: A.did || [], verses: A.verses || [], kind: "pause" });
     S.active = null; finished = true; checkAchievements(); save();
     if (isNative) { pin.stop(); keepAwake(false); }
   }
