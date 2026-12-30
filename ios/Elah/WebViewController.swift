@@ -107,7 +107,7 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
         switch m {
         case "storeSet": try? store.write(str(0))
         case "storeDelete":
-            store.delete(); SafeModeController.end(); NightGuard.set(on: false, hoursCSV: "", discreet: false)
+            store.delete(); SafeModeController.end(); NightGuard.set(on: false, hoursCSV: "", discreet: false); NerAI.shared.clearKey()
         case "keepAwake": UIApplication.shared.isIdleTimerDisabled = bool(0)
         case "setNightGuard": NightGuard.set(on: bool(0), hoursCSV: str(1), discreet: bool(2))
         case "shareText": share(str(0))

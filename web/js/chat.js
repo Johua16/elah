@@ -87,17 +87,17 @@ export function chat({ start = "start" } = {}) {
   let hist = [], busy = false, ctrl = null;
   async function freeMode() {
     R.innerHTML = "";
-    if (isIOS && nativeAI.available() && !nativeAI.ready()) return needKey();
-    const sample = isIOS && nativeAI.available() ? nativeAI.sample : await window.claude?.use?.("sample").catch?.(() => null) ?? null;
+    if (nativeAI.available() && !nativeAI.ready()) return needKey();
+    const sample = nativeAI.available() ? nativeAI.sample : await window.claude?.use?.("sample").catch?.(() => null) ?? null;
     if (!sample) { const m = h(`<div class="msg ner"></div>`); m.textContent = "Talking freely isn't available in this view, so let's keep to the guided conversation."; M.append(m); scroll(); return later(() => go("start"), 800); }
     if (!S.prefs.aiConsent) return consent(sample);
     composer(sample);
   }
-  // iPhone: Ner talks through the person's own Claude API key, added once.
+  // In the phone apps, Ner talks through the person's own Claude API key, added once.
   function needKey() {
-    const c = h(`<div class="card" style="align-self:stretch;padding:20px;background:var(--s1)"><b style="display:block;font-weight:600">Talk freely on iPhone</b>
-      <p class="small" style="margin:10px 0 0">Ner's free replies are written by Claude. On iPhone, Elah uses your own Claude API key, so the conversation goes from this phone straight to Anthropic. A key costs a little per message (about one or two US cents).</p>
-      <p class="small" style="margin:8px 0 0">Get a key at console.anthropic.com → API Keys. Elah keeps it in the iPhone Keychain.</p>
+    const c = h(`<div class="card" style="align-self:stretch;padding:20px;background:var(--s1)"><b style="display:block;font-weight:600">Talk freely</b>
+      <p class="small" style="margin:10px 0 0">Ner's free replies are written by Claude. In the app, Elah uses your own Claude API key, so the conversation goes from this phone straight to Anthropic. A key costs a little per message (about one or two US cents).</p>
+      <p class="small" style="margin:8px 0 0">Get a key at console.anthropic.com → API Keys. Elah keeps it ${isIOS ? "in the iPhone Keychain" : "encrypted on this phone"}.</p>
       <div class="stack" style="margin-top:16px"><button class="btn block" data-k>Add my Claude API key</button><button class="link" data-n>Stay with the guided conversation</button></div></div>`);
     M.append(c); scroll();
     c.querySelector("[data-k]").onclick = () => {
@@ -109,7 +109,7 @@ export function chat({ start = "start" } = {}) {
   function consent(sample) {
     const c = h(`<div class="card" style="align-self:stretch;padding:20px;background:var(--s1)"><b style="display:block;font-weight:600">Before we talk freely</b>
       <ul class="small" style="margin:10px 0 0;padding-left:18px;display:grid;gap:6px">
-        <li>Ner's replies will be written by Claude, an AI made by Anthropic. Your messages, plus the triggers, motivations and helps from your plan and the patterns Elah has noticed (like your harder times), are sent to write them${isIOS ? ", from this iPhone straight to Anthropic" : ""}.</li>
+        <li>Ner's replies will be written by Claude, an AI made by Anthropic. Your messages, plus the triggers, motivations and helps from your plan and the patterns Elah has noticed (like your harder times), are sent to write them${nativeAI.available() ? ", from this phone straight to Anthropic" : ""}.</li>
         <li>Elah doesn't save this conversation. It's gone when you close it.</li>
         <li>Please leave out names, places and anything that could identify you or someone else.</li>
         <li>Ner is not a therapist, a doctor or a voice for God, and can get things wrong.</li></ul>

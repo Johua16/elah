@@ -32,7 +32,7 @@ export function profile() {
     ${sw("Hide day counts", "Keep the journey without the numbers", S.prefs.hideStreak, "hideStreak")}
     ${sw("Show Ner", "The companion appears in a few places", S.prefs.companion, "companion")}
     ${sw("Let Ner talk freely", "Replies written by Claude. Messages are sent to write them, not saved", !!S.prefs.aiConsent, "aiConsent")}
-    ${isIOS && nativeAI.available() ? row("Ner's free talk", nativeAI.ready() ? "Your Claude API key is saved on this iPhone" : "Add your Claude API key", "chat", "data-ai") : ""}
+    ${nativeAI.available() ? row("Ner's free talk", nativeAI.ready() ? "Your Claude API key is saved on this phone" : "Add your Claude API key", "chat", "data-ai") : ""}
     ${sw("Reduce motion", "Calmer animations everywhere", S.prefs.reduced, "reduced")}
     ${row("Export my data", "Copy everything as JSON", "copy", "data-exp")}
     ${row("Delete all my data", "Remove everything, here and on your account", "trash", "data-del")}
@@ -75,7 +75,7 @@ export function profile() {
   $("[data-ng]").onclick = () => open("nightguard");
   el.querySelector("[data-ai]")?.addEventListener("click", () => sheet({
     title: "Ner's free talk",
-    html: `<p class="lede center" style="margin:-4px 0 14px">Free replies are written by Claude, using your own API key. Messages go from this iPhone straight to Anthropic, and Elah doesn't save the conversation.</p><p class="small">Get a key at console.anthropic.com → API Keys. Each message costs about one or two US cents. The key stays in the iPhone Keychain and never leaves this phone except to Anthropic.</p><div class="stack" style="margin-top:16px"><button class="btn block" data-k>${nativeAI.ready() ? "Change my key" : "Add my key"}</button>${nativeAI.ready() ? `<button class="btn soft block" data-r>Remove my key</button>` : ""}</div>`,
+    html: `<p class="lede center" style="margin:-4px 0 14px">Free replies are written by Claude, using your own API key. Messages go from this phone straight to Anthropic, and Elah doesn't save the conversation.</p><p class="small">Get a key at console.anthropic.com → API Keys. Each message costs about one or two US cents. The key is kept ${isIOS ? "in the iPhone Keychain" : "encrypted on this phone"} and is only ever sent to Anthropic.</p><div class="stack" style="margin-top:16px"><button class="btn block" data-k>${nativeAI.ready() ? "Change my key" : "Add my key"}</button>${nativeAI.ready() ? `<button class="btn soft block" data-r>Remove my key</button>` : ""}</div>`,
     mount: (s, cl) => {
       s.querySelector("[data-k]").onclick = () => { cl(); nativeAI.askKey(); };
       s.querySelector("[data-r]")?.addEventListener("click", () => { nativeAI.clearKey(); cl(); toast("Key removed"); });
@@ -112,7 +112,7 @@ export function profile() {
 function storageSheet() {
   const S = app.S;
   sheet({
-    title: "Where your journey is kept", html: `<div class="stack" data-o></div><p class="tiny" style="margin-top:14px">Elah never sends your entries to analytics or advertisers. ${isIOS ? "The iPhone app only connects to the internet when you talk freely with Ner, and then only to Anthropic." : app.native ? "The Android app has no internet permission." : "Nothing is stored in this browser's local storage."}</p>`,
+    title: "Where your journey is kept", html: `<div class="stack" data-o></div><p class="tiny" style="margin-top:14px">Elah never sends your entries to analytics or advertisers. ${isIOS ? "The iPhone app only connects to the internet when you talk freely with Ner, and then only to Anthropic." : app.native ? "The Android app only connects to the internet when you talk freely with Ner, and then only to Anthropic." : "Nothing is stored in this browser's local storage."}</p>`,
     mount: (s, cl) => {
       [["account", app.native ? "On this phone" : "On my Claude account", app.native ? "Encrypted with a key in your phone's secure hardware. Never leaves the device." : app.remote ? "Saved privately under your sign-in. Only you can read it. Not end-to-end encrypted." : "Not available in this view."], ["session", "Only this session", "Nothing is saved. Close the page and it's gone."]].forEach(([k, t, d]) => {
         const b = h(`<button class="list-opt" aria-pressed="${S.prefs.storage === k}"><span><b style="display:block;font-weight:600"></b><span class="tiny" style="display:block;margin-top:4px"></span></span><span class="tick">${icon("check")}</span></button>`);

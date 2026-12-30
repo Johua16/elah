@@ -14,9 +14,8 @@ import javax.crypto.spec.GCMParameterSpec
  * Keeps the person's journey in app-private storage, encrypted with AES-256-GCM.
  * The key lives in the Android Keystore (hardware-backed where the phone supports it) and never leaves it.
  */
-class SecureStore(context: Context) {
-    private val file = File(context.filesDir, "journey.bin")
-    private val alias = "elah-journey-key"
+class SecureStore(context: Context, name: String = "journey", private val alias: String = "elah-journey-key") {
+    private val file = File(context.filesDir, "$name.bin")
 
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -37,7 +36,7 @@ class SecureStore(context: Context) {
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.ENCRYPT_MODE, key())
         val body = c.doFinal(text.toByteArray(Charsets.UTF_8))
-        val tmp = File(file.parentFile, "journey.tmp")
+        val tmp = File(file.parentFile, file.nameWithoutExtension + ".tmp")
         tmp.outputStream().use { out -> out.write(c.iv.size); out.write(c.iv); out.write(body) }
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
     }

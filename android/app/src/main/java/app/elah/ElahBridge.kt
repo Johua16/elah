@@ -1,6 +1,11 @@
 package app.elah
 
 import android.Manifest
+import android.app.AlertDialog
+import android.text.InputType
+import android.widget.EditText
+import android.widget.FrameLayout
+import org.json.JSONObject
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -14,6 +19,7 @@ import java.util.Locale
 /** What the Elah web app can ask of the phone. Every method is called from JavaScript as ElahNative.x(). */
 class ElahBridge(private val activity: MainActivity) {
     private val store = SecureStore(activity)
+    private val ai = NerAI(activity)
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pending: Pair<String, Float>? = null
@@ -23,7 +29,7 @@ class ElahBridge(private val activity: MainActivity) {
     // ---- Encrypted, on-device storage ----
     @JavascriptInterface fun storeGet(): String? = store.read()
     @JavascriptInterface fun storeSet(json: String): Boolean = try { store.write(json); true } catch (e: Exception) { false }
-    @JavascriptInterface fun storeDelete(): Boolean { store.delete(); NightGuard.clear(activity); SafeMode.end(activity); return true }
+    @JavascriptInterface fun storeDelete(): Boolean { store.delete(); ai.clearKey(); NightGuard.clear(activity); SafeMode.end(activity); return true }
 
     // ---- Screen pinning during a pause (Android asks the person to confirm) ----
     @JavascriptInterface fun startPin() = ui { try { if (!activity.isPinned()) activity.startLockTask() } catch (_: Exception) {} }
@@ -108,5 +114,41 @@ class ElahBridge(private val activity: MainActivity) {
     private fun done() = ui { activity.web.evaluateJavascript("window.elahSpoke && window.elahSpoke()", null) }
     @JavascriptInterface fun stopSpeaking() = ui { tts?.stop() }
 
-    fun shutdown() { tts?.shutdown(); tts = null }
+    // ---- Ner's free talk, with the person's own Claude API key ----
+    @JavascriptInterface fun aiReady(): Boolean = ai.hasKey
+    @JavascriptInterface fun aiClearKey() { ai.clearKey() }
+    @JavascriptInterface fun aiCancel(id: String) { ai.cancel(id) }
+    @JavascriptInterface fun aiSend(id: String, messagesJson: String) {
+        val q = JSONObject.quote(id)
+        ai.send(id, messagesJson,
+            onText = { t -> js("window.__elahAI && window.__elahAI($q, 'text', ${JSONObject.quote(t)})") },
+            onEnd = { text, err ->
+                if (err != null) js("window.__elahAI && window.__elahAI($q, 'error', ${JSONObject.quote(err)})")
+                else js("window.__elahAI && window.__elahAI($q, 'done', ${JSONObject.quote(text ?: "")})")
+            })
+    }
+    /** The key is typed into a native password field, so it never passes through the web page. */
+    @JavascriptInterface fun aiAskKey() = ui {
+        val pad = (20 * activity.resources.displayMetrics.density).toInt()
+        val input = EditText(activity).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            hint = "sk-ant-…"; isSingleLine = true
+        }
+        val box = FrameLayout(activity).apply { setPadding(pad, pad / 2, pad, 0); addView(input) }
+        AlertDialog.Builder(activity)
+            .setTitle("Your Claude API key")
+            .setMessage("From console.anthropic.com → API Keys. It's kept encrypted on this phone and only sent to Anthropic.")
+            .setView(box)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                if (!ai.saveKey(input.text.toString()))
+                    AlertDialog.Builder(activity).setTitle("That doesn't look like a key")
+                        .setMessage("Copy the whole key from console.anthropic.com and try again.")
+                        .setPositiveButton("OK", null).show()
+            }
+            .show()
+    }
+    private fun js(code: String) = ui { activity.web.evaluateJavascript(code, null) }
+
+    fun shutdown() { tts?.shutdown(); tts = null; ai.shutdown() }
 }

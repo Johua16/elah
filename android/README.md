@@ -11,15 +11,14 @@ Native features are reached through the `ElahNative` JavaScript bridge.
 | **Safe Mode** | You choose 10, 20 or 30 minutes. Until the time is up, every app except Phone, Messages and Elah is covered by a full-screen Safe Mode screen, including the home screen and Settings. Calls, texts and emergency calls always work. Ending early takes a 10-second hold inside Elah, and restarting the phone doesn't end it. It needs two permissions the person grants once in Settings: **Usage access** (to see which app is open) and **Display over other apps** (to cover it). It runs as a foreground service with an ongoing "Safe Mode is on" notification. |
 | **Screen pinning during a pause** | `Activity.startLockTask()`: Android's own screen pinning. The phone asks the person to confirm. Unpinning is always possible (hold Back + Overview); turning on "Ask for PIN before unpinning" makes it harder. Pinning ends when the pause ends. |
 | **Encrypted journey on the phone** | `SecureStore`: AES-256-GCM, key held in the Android Keystore. App-private file, excluded from cloud backup and device transfer. |
-| **No internet at all** | The manifest has no `INTERNET` permission. Fonts are bundled. Every non-local request is refused. |
+| **Internet only for Ner** | The web page can't reach the internet: every non-local request is refused, and fonts are bundled. The `INTERNET` permission is used only by `NerAI.kt` for Ner's free talk, after the person agrees and adds their own Claude API key (typed into a native password field, kept encrypted with an Android Keystore key). It talks only to `api.anthropic.com`. |
 | **Private screen** | `FLAG_SECURE` hides Elah from the Recents thumbnail and blocks screenshots. |
 | **Night Guard reminders** | A gentle notification 15 minutes before each guarded stretch of hours. With discreet mode on, it only says "A moment for you". Private on the lock screen. Rescheduled after reboot. |
 | **Read aloud** | Android's `TextToSpeech` reads Scripture and prayers. |
 | **Share sheet** | Messages to an accountability partner open Android's share sheet. The person picks the app and recipient; nothing is sent automatically. |
 | **Back button** | Closes sheets and screens, then returns Home, then leaves the app. |
 
-Not in the Android build: "Talk freely" with Ner and shared Real Stories. Both need the Claude platform,
-and this build is offline by design. The guided Ner conversation and sample stories still work.
+Not in the Android build: shared Real Stories, which need the Claude platform. The sample stories still work.
 
 ## Play Store notes for Safe Mode
 
