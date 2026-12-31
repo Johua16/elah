@@ -5,7 +5,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 WEB="${1:-$HERE/../web}"
 OUT="$HERE/app/src/main/assets/www"
 rm -rf "$OUT"; mkdir -p "$OUT/fonts"
-cp -r "$WEB/index.html" "$WEB/css" "$WEB/js" "$OUT/"
+cp -r "$WEB/index.html" "$WEB/css" "$WEB/js" "$WEB/kjv.json" "$OUT/"
 if [ ! -f "$HERE/fonts/fonts.css" ]; then
   mkdir -p "$HERE/fonts"
   UA="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36"

@@ -15,13 +15,17 @@ import { profile, protection, nightguard, help, about } from "./profile.js";
 import { stories } from "./stories.js";
 import { safe, safeActive } from "./safe.js";
 import { week } from "./week.js";
+import { nertalk } from "./ner/talk.js";
+import { nercall, nercallsummary } from "./ner/call.js";
+import { nerhome, nermeet, nervoice, nermemory, nerhistory, nercheckins, nerincoming, nerstone, nersettings, syncCheckins } from "./ner/screens.js";
 import { syncNightGuard } from "./insights.js";
 import { setNightGuard } from "./native.js";
+window.elahCheckin = k => { app.pendingCheckin = k; };
 
 const DOC = id => "data/users/" + id + "/elah";
 const LEGACY = id => "data/users/" + id + "/main";
 
-app.screens = { safe, week, onboarding, rescue, reset, checkin, editor, jdone, streak, milestone, reader, prayer, meditate, chat, setback, profile, protection, nightguard, help, stories, about };
+app.screens = { nerhome, nermeet, nertalk, nercall, nercallsummary, nervoice, nermemory, nerhistory, nercheckins, nerincoming, nerstone, nersettings, safe, week, onboarding, rescue, reset, checkin, editor, jdone, streak, milestone, reader, prayer, meditate, chat, setback, profile, protection, nightguard, help, stories, about };
 const TABS = { home, journal: journalTab, map: mapTab, word: wordTab };
 
 let current = null, nav = null, main = null;
@@ -64,6 +68,9 @@ function start({ returning = false, skipSplash = false } = {}) {
       const g = syncNightGuard(app.S);
       if (g) { save(); setNightGuard(true, app.S.protect.nightHours, app.S.prefs.discreet); setTimeout(() => toast("Night Guard now covers " + g.label + ", following your patterns", "moon"), 2500); }
     }
+    window.elahCheckin = k => { if (app.S.onboarded) open("nerincoming", { k }); };
+    if (app.pendingCheckin) { const k = app.pendingCheckin; app.pendingCheckin = null; setTimeout(() => window.elahCheckin(k), 1200); }
+    if (app.S.onboarded && app.S.ner?.checkins?.on) syncCheckins();
     if (!app.S.onboarded) open("onboarding");
     else if (app.S.safe) open("safe");
     else if (app.S.active && app.S.active.end > Date.now() - 60e3) open("rescue");

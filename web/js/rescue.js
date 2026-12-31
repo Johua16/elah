@@ -5,6 +5,7 @@ import { icon, ner } from "./art.js";
 import { VERSES, PRAYERS } from "./data.js";
 import { activities } from "./plan.js";
 import { bestOf, rankActivities } from "./insights.js";
+import { stoneSVG } from "./ner/stones.js";
 import { speak, stopAudio } from "./audio.js";
 import { isNative, isIOS, pin, shareText, keepAwake } from "./native.js";
 
@@ -16,7 +17,8 @@ const PHASES = [
   { to: 28, name: "Reconnect", mode: "plan", say: "Come back to why you started." },
   { to: 30, name: "Check in", mode: "checkin", say: "How are you feeling now?" }
 ];
-const MODES = [["breathe", "Breathe", "breath"], ["word", "Word", "word"], ["pray", "Pray", "pray"], ["plan", "Plan", "plan"], ["quiet", "Quiet", "quiet"]];
+// The Five Stones (1 Samuel 17:40). Keys stay as before so earlier records still count.
+const MODES = [["breathe", "Stillness", "stillness"], ["word", "Truth", "truth"], ["pray", "Strength", "strength"], ["plan", "Action", "action"], ["connect", "Connection", "connection"]];
 const RESCUE_VERSES = ["1co10-13", "jas4-7", "gal5-16", "heb4-15", "2ti1-7", "ps46-10", "php4-13", "isa40-31", "mt26-41", "2co12-9"].map(verse);
 
 export function rescue({ rect, minutes = 30 } = {}) {
@@ -31,8 +33,8 @@ export function rescue({ rect, minutes = 30 } = {}) {
   if (isNative) keepAwake(true);
   if (pinned) setTimeout(() => { if (!finished && !pin.active()) toast("The screen isn't pinned. You can turn on App pinning in Protection settings.", "lock"); }, 4000);
   const protectOn = !isNative && (S.protect.apps.length || S.protect.sites.length || S.protect.cats.length);
-  const el = h(`<section class="view rescue" aria-label="Pause">
-    <div class="top"><span class="row" style="gap:8px"><span class="label" style="color:#fff;font-weight:600">Pause</span>${protectOn ? `<span class="protect-chip">${icon("shield")}Protection · simulated</span>` : ""}${pinned ? `<span class="protect-chip">${icon("lock")}Screen pinned</span>` : ""}</span><button class="iconbtn" data-x aria-label="End pause">${icon("close")}</button></div>
+  const el = h(`<section class="view rescue" aria-label="The Valley">
+    <div class="top"><span class="row" style="gap:8px"><span class="label" style="color:#fff;font-weight:600">The Valley</span>${protectOn ? `<span class="protect-chip">${icon("shield")}Protection · simulated</span>` : ""}${pinned ? `<span class="protect-chip">${icon("lock")}Screen pinned</span>` : ""}</span><button class="iconbtn" data-x aria-label="End pause">${icon("close")}</button></div>
     <div class="scroll" style="display:flex;flex-direction:column">
       <div class="stage" data-stage><canvas></canvas><div class="core"><div class="clock" data-clock aria-live="off">30:00</div><div class="phase" data-phase></div></div></div>
       <p class="center" data-say style="margin:-6px 30px 0;font:400 21px/1.3 var(--serif);min-height:56px"></p>
@@ -45,10 +47,19 @@ export function rescue({ rect, minutes = 30 } = {}) {
   orb.progress = 0;
   const C = el.querySelector("[data-c]"), say = el.querySelector("[data-say]");
   const modesEl = el.querySelector(".modes");
-  MODES.forEach(([k, l, ic]) => { const b = h(`<button data-m="${k}" aria-pressed="false">${icon(ic)}<span>${l}</span></button>`); b.onclick = () => { manual = Date.now(); setMode(k); haptic(); }; modesEl.append(b); });
+  MODES.forEach(([k, l, st]) => { const b = h(`<button data-m="${k}" aria-pressed="false" aria-label="${l} stone">${stoneSVG(st, 22)}<span>${l}</span></button>`); b.onclick = () => { manual = Date.now(); setMode(k); haptic(); }; modesEl.append(b); });
 
   // Opening, with what has helped this person before
   say.textContent = "I'm glad you came here. Let's get through this moment together.";
+  if (S.prefs.companion) setTimeout(function offerNer() {
+    if (finished || !el.isConnected) return;
+    if (el.querySelector(".pill[style*='--lav']")) return setTimeout(offerNer, 8000); // wait until the "what helped" hint is gone
+    const offer = h(`<div class="ner-offer"><span class="tiny">Ner can stay with you through this</span><div class="row" style="gap:8px;justify-content:center;margin-top:6px"><button class="pill" data-v>${icon("phone")}<span>Voice</span></button><button class="pill" data-t>${icon("chat")}<span>Text</span></button><button class="link" data-n>No thanks</button></div></div>`);
+    offer.querySelector("[data-v]").onclick = () => { offer.remove(); open("nercall"); };
+    offer.querySelector("[data-t]").onclick = () => { offer.remove(); open("nertalk", { mode: "rescue", valley: true }); };
+    offer.querySelector("[data-n]").onclick = () => offer.remove();
+    say.after(offer); setTimeout(() => offer.remove(), 25000);
+  }, 6000);
   const bestMode = bestOf("mode", S), bestVerse = bestOf("verse", S);
   if (bestVerse) { const i = RESCUE_VERSES.findIndex(v => v.id === bestVerse.id); if (i >= 0) vi = i; }
   if (bestMode && bestMode.id !== "safe" && MODES.some(m => m[0] === bestMode.id)) {
@@ -71,11 +82,12 @@ export function rescue({ rect, minutes = 30 } = {}) {
     C.innerHTML = "";
     const wrap = h(`<div class="fade" style="width:100%"></div>`); C.append(wrap);
     if (k === "breathe") {
-      wrap.innerHTML = `<div class="breath-label" data-b>Breathe in</div><div class="tiny" data-n style="margin-top:8px"></div><button class="link" data-skip style="margin-top:8px">Skip breathing</button>`;
+      wrap.innerHTML = `<div class="breath-label" data-b>Breathe in</div><div class="tiny" data-n style="margin-top:8px"></div><div class="row" style="gap:14px;justify-content:center;margin-top:8px"><button class="link" data-skip>Skip breathing</button><button class="link" data-q>Put the phone down</button></div>`;
       const steps = [["Breathe in", 4, 1.13], ["Hold", 4, 1.13], ["Breathe out", 6, .9]]; let s = 0;
       const run = () => { const [t, n, sc] = steps[s++ % 3]; wrap.querySelector("[data-b]").textContent = t; orb.setBreath(sc); let c = n; const cnt = () => { wrap.querySelector("[data-n]").textContent = c; if (--c >= 0) breathT = setTimeout(cnt, 1000); else run(); }; cnt(); };
       run();
       wrap.querySelector("[data-skip]").onclick = () => { manual = Date.now(); setMode("word"); };
+      wrap.querySelector("[data-q]").onclick = () => { manual = Date.now(); setMode("quiet"); };
     }
     if (k === "word") {
       const show = () => { const v = RESCUE_VERSES[(vi % RESCUE_VERSES.length + RESCUE_VERSES.length) % RESCUE_VERSES.length]; A.verses ||= []; if (!A.verses.includes(v.id)) { A.verses.push(v.id); save(); } wrap.querySelector(".verse").textContent = v.text; wrap.querySelector(".ref").textContent = v.ref + " · KJV"; };
@@ -108,7 +120,15 @@ export function rescue({ rect, minutes = 30 } = {}) {
       ppl.onclick = () => { A.did ||= []; if (!A.did.includes("Reached out to someone")) A.did.push("Reached out to someone"); save(); partnerSheet("urge"); }; list.append(ppl);
       const sm = h(`<button class="list-opt"><span>Lock my phone with Safe Mode</span>${icon("next", "chev")}</button>`);
       sm.onclick = () => { record(false, "safe"); close(scr, { instant: true }); open("safe"); }; list.append(sm);
-      if (S.prefs.companion) { const n = h(`<button class="list-opt"><span>Talk with Ner</span>${icon("next", "chev")}</button>`); n.onclick = () => open("chat", { start: "urge" }); list.append(n); }
+      if (S.prefs.companion) { const n = h(`<button class="list-opt"><span>Talk with Ner</span>${icon("next", "chev")}</button>`); n.onclick = () => open("nertalk", { mode: "rescue", valley: true }); list.append(n); }
+    }
+    if (k === "connect") {
+      wrap.innerHTML = `<p class="verse" style="font-size:21px">You weren't meant to fight this alone.</p><div class="stack" style="text-align:left;margin-top:14px" data-a></div>`;
+      const list = wrap.querySelector("[data-a]");
+      const opt = (label, fn) => { const b = h(`<button class="list-opt"><span></span>${icon("next", "chev")}</button>`); b.firstChild.textContent = label; b.onclick = fn; list.append(b); };
+      opt(P.partner.name ? "Message " + P.partner.name : "Reach out to someone you trust", () => { A.did ||= []; if (!A.did.includes("Reached out to someone")) A.did.push("Reached out to someone"); save(); partnerSheet("urge"); });
+      if (S.prefs.companion) { opt("Call Ner (voice)", () => open("nercall")); opt("Message Ner", () => open("nertalk", { mode: "rescue", valley: true })); }
+      opt("A pastor, counsellor or helpline", () => open("help"));
     }
     if (k === "quiet") {
       const q = h(`<div class="quietdim" role="button" tabindex="0" aria-label="Tap to return"><div class="clock" data-qc style="font-size:44px;color:#777"></div><p class="lede" style="margin-top:16px;max-width:26ch">Put your phone down. I'll keep time.</p><p class="tiny" style="margin-top:30px">Tap anywhere to come back</p></div>`);
@@ -130,7 +150,7 @@ export function rescue({ rect, minutes = 30 } = {}) {
     if (k === "talk") return partnerSheet("talk");
     if (k === "struggling") {
       C.innerHTML = ""; const w = h(`<div class="fade" style="width:100%"><p class="verse" style="font-size:21px">That's okay. You're still here, and that matters.</p><div class="stack" style="margin-top:16px;text-align:left" data-o></div></div>`); C.append(w);
-      [["Turn on Safe Mode (only calls and texts)", () => { record(false, "safe"); close(scr, { instant: true }); open("safe"); }], ["Add 10 more minutes", () => extend(10)], ["Talk with Ner", () => open("chat", { start: "urge" })], ["Message someone I trust", () => partnerSheet("urge")], ["Pray with me", () => { manual = Date.now(); setMode("pray"); }]].forEach(([l, fn]) => { if (l.includes("Ner") && !S.prefs.companion) return; const b = h(`<button class="list-opt"><span></span>${icon("next", "chev")}</button>`); b.firstChild.textContent = l; b.onclick = fn; w.querySelector("[data-o]").append(b); });
+      [["Turn on Safe Mode (only calls and texts)", () => { record(false, "safe"); close(scr, { instant: true }); open("safe"); }], ["Add 10 more minutes", () => extend(10)], ["Talk with Ner", () => open("nertalk", { mode: "rescue", valley: true })], ["Message someone I trust", () => partnerSheet("urge")], ["Pray with me", () => { manual = Date.now(); setMode("pray"); }]].forEach(([l, fn]) => { if (l.includes("Ner") && !S.prefs.companion) return; const b = h(`<button class="list-opt"><span></span>${icon("next", "chev")}</button>`); b.firstChild.textContent = l; b.onclick = fn; w.querySelector("[data-o]").append(b); });
     }
   }
   function extend(m) { A.end = Math.max(A.end, Date.now()) + m * 60e3; A.extended = (A.extended || 0) + m; A.checked = false; save(); toast(`${m} more minutes added`, "timer"); manual = Date.now(); setMode("breathe"); }

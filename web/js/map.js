@@ -8,7 +8,7 @@ import { ACHIEVEMENTS, MILESTONES, VERSES } from "./data.js";
 
 let range = "week";
 const SPAN = { week: 7 * DAY, month: 30 * DAY, all: Infinity };
-const MODE_NAMES = { breathe: "Breathing", word: "Scripture", pray: "Prayer", plan: "Your plan activities", quiet: "Quiet mode", safe: "Safe Mode" };
+const MODE_NAMES = { breathe: "Stillness (breathing)", word: "Truth (Scripture)", pray: "Strength (prayer)", plan: "Action (your plan)", connect: "Connection (reaching out)", quiet: "Quiet mode", safe: "Safe Mode" };
 
 function segbar(n, max, color) { const k = Math.max(n ? 1 : 0, Math.round(n / Math.max(1, max) * 5)); return `<div class="segbar">${[0, 1, 2, 3, 4].map(i => `<i style="${i < k ? `background:${color}` : ""}"></i>`).join("")}</div>`; }
 function count(arr) { const m = {}; arr.forEach(x => m[x] = (m[x] || 0) + 1); return Object.entries(m).sort((a, b) => b[1] - a[1]); }

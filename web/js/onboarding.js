@@ -11,7 +11,7 @@ export function wordmark(size = 56) {
 }
 
 export function splash({ returning, onDone }) {
-  const el = h(`<div class="splash" role="img" aria-label="Elah"><button class="link skip">Skip</button><canvas></canvas>${wordmark(54)}<div class="tag2">Pause. Breathe. Choose.</div></div>`);
+  const el = h(`<div class="splash" role="img" aria-label="Elah"><button class="link skip">Skip</button><canvas></canvas>${wordmark(54)}<div class="tag2">Where Giants Fall.</div></div>`);
   app.root.append(el);
   const orb = new Orb(el.querySelector("canvas"), { form: 0, scale: .3 });
   let done = false;

@@ -49,7 +49,8 @@ request it at developer.apple.com/contact/request/family-controls-distribution.
 | `Shared/SafeModeShared.swift` | The shield settings and timer, shared with the extensions through the App Group. |
 | `ElahMonitor/` | Device Activity extension: iOS runs it to end Safe Mode on time. |
 | `ElahShield/` | Shield extension: the Elah "Safe Mode" screen iOS shows over paused apps. |
-| `Elah/NightGuard.swift` | Local reminders 15 minutes before the hours you guard. |
+| `Elah/NightGuard.swift` | Local reminders 15 minutes before the hours you guard, and Ner's check-ins (discreet text; tapping one opens Ner's in-app invitation, never a fake call). |
+| `Elah/NerVoice.swift` | Ner's voice calls: Apple Speech turns speech into text (on the iPhone itself when it supports that), and Apple voices speak Ner's replies. Echo cancellation lets you talk over Ner to interrupt. The microphone is used only during a call; no audio is recorded or kept. iOS asks for microphone and speech-recognition permission the first time. |
 
 After changing anything in `../web`, run `./sync-web.sh` again before building.
 

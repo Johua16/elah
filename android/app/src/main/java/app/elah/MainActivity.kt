@@ -3,6 +3,8 @@ package app.elah
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -79,7 +81,10 @@ class MainActivity : ComponentActivity() {
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
                 request.url.host != ORIGIN_HOST
+
+            override fun onPageFinished(view: WebView, url: String) { pageReady = true; deliverCheckin() }
         }
+        pendingCheckin = intent?.getStringExtra("checkin")
 
         bridge = ElahBridge(this)
         web.addJavascriptInterface(bridge, "ElahNative")
@@ -92,6 +97,28 @@ class MainActivity : ComponentActivity() {
                 }
             }
         })
+    }
+
+    private var pageReady = false
+    private var pendingCheckin: String? = null
+
+    /** A check-in notification was tapped: open Ner's invitation once the page is ready. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra("checkin")?.let { pendingCheckin = it; deliverCheckin() }
+    }
+
+    private fun deliverCheckin() {
+        val k = pendingCheckin ?: return
+        if (!pageReady) return
+        pendingCheckin = null
+        web.evaluateJavascript("window.elahCheckin && window.elahCheckin(${org.json.JSONObject.quote(k)})", null)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        @Suppress("DEPRECATION") super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == ElahBridge.MIC_REQUEST) bridge.micAnswered(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

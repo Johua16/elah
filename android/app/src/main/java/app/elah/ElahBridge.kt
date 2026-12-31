@@ -20,6 +20,11 @@ import java.util.Locale
 class ElahBridge(private val activity: MainActivity) {
     private val store = SecureStore(activity)
     private val ai = NerAI(activity)
+    private val voice = NerVoice(activity) { ch, kind, data ->
+        val fn = if (ch == "hear") "__elahHear" else "__elahSpeech"
+        js("window.$fn && window.$fn(${JSONObject.quote(kind)}, ${JSONObject.quote(data)})")
+    }
+    private var pendingHear: String? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pending: Pair<String, Float>? = null
@@ -29,7 +34,7 @@ class ElahBridge(private val activity: MainActivity) {
     // ---- Encrypted, on-device storage ----
     @JavascriptInterface fun storeGet(): String? = store.read()
     @JavascriptInterface fun storeSet(json: String): Boolean = try { store.write(json); true } catch (e: Exception) { false }
-    @JavascriptInterface fun storeDelete(): Boolean { store.delete(); ai.clearKey(); NightGuard.clear(activity); SafeMode.end(activity); return true }
+    @JavascriptInterface fun storeDelete(): Boolean { store.delete(); ai.clearKey(); NightGuard.clear(activity); Checkins.clear(activity); SafeMode.end(activity); return true }
 
     // ---- Screen pinning during a pause (Android asks the person to confirm) ----
     @JavascriptInterface fun startPin() = ui { try { if (!activity.isPinned()) activity.startLockTask() } catch (_: Exception) {} }
@@ -112,7 +117,46 @@ class ElahBridge(private val activity: MainActivity) {
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "elah")
     }
     private fun done() = ui { activity.web.evaluateJavascript("window.elahSpoke && window.elahSpoke()", null) }
-    @JavascriptInterface fun stopSpeaking() = ui { tts?.stop() }
+    @JavascriptInterface fun stopSpeaking() = ui { tts?.stop(); voice.hush() }
+
+    // ---- Ner's voice calls: on-device recognition and the phone's voices. No audio is kept. ----
+    @JavascriptInterface fun voiceCaps(): String = voice.capsJSON()
+    @JavascriptInterface fun voices(): String { ui { voice.warm() }; return voice.voicesJSON() }
+    @JavascriptInterface fun hearStart(lang: String): String {
+        if (!voice.hasMic()) {
+            pendingHear = lang
+            ui { activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_REQUEST) }
+            return "ok" // the answer arrives as a hear event
+        }
+        ui { voice.start(lang) }
+        return "ok"
+    }
+    /** Called by the activity when the person answers the microphone permission prompt. */
+    fun micAnswered(granted: Boolean) {
+        val lang = pendingHear ?: return
+        pendingHear = null
+        if (granted) ui { voice.start(lang) } else js("window.__elahHear && window.__elahHear('denied', '')")
+    }
+    @JavascriptInterface fun hearStop() = ui { voice.stopListening() }
+    @JavascriptInterface fun voiceEnd() = ui { voice.end() }
+    @JavascriptInterface fun voiceSpeaker(on: Boolean) = ui { voice.speaker(on) }
+    @JavascriptInterface fun speakVoice(text: String, optsJson: String): Boolean {
+        val o = try { JSONObject(optsJson) } catch (_: Exception) { JSONObject() }
+        ui { voice.speak(text, o.optString("voice"), o.optDouble("rate", 1.0)) }
+        return true
+    }
+    @JavascriptInterface fun openAppSettings() = ui {
+        try { activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + activity.packageName))) } catch (_: Exception) {}
+    }
+
+    // ---- Ner's check-ins (discreet reminders the person chose) ----
+    @JavascriptInterface fun setCheckins(json: String) {
+        Checkins.save(activity, json)
+        if (json.contains("\"on\":true") && Build.VERSION.SDK_INT >= 33 &&
+            activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ui { activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 9) }
+        }
+    }
 
     // ---- Ner's free talk, with the person's own Claude API key ----
     @JavascriptInterface fun aiReady(): Boolean = ai.hasKey
@@ -150,5 +194,7 @@ class ElahBridge(private val activity: MainActivity) {
     }
     private fun js(code: String) = ui { activity.web.evaluateJavascript(code, null) }
 
-    fun shutdown() { tts?.shutdown(); tts = null; ai.shutdown() }
+    fun shutdown() { tts?.shutdown(); tts = null; ai.shutdown(); voice.shutdown() }
+
+    companion object { const val MIC_REQUEST = 21 }
 }

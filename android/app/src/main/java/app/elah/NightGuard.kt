@@ -86,7 +86,72 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             NightGuard.schedule(ctx)
+            Checkins.schedule(ctx)
             if (SafeMode.active(ctx)) SafeMode.startService(ctx) // a restart doesn't end Safe Mode early
         }
+    }
+}
+
+/**
+ * Ner's check-ins: discreet daily reminders the person chose. The notification only ever says something quiet,
+ * like "A moment for yourself?". Tapping it opens Ner's gentle invitation in the app, never a fake phone call.
+ */
+object Checkins {
+    private const val PREFS = "ner_checkins"
+
+    fun save(ctx: Context, json: String) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("json", json).apply()
+        schedule(ctx)
+    }
+
+    fun clear(ctx: Context) { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply(); schedule(ctx) }
+
+    private fun slots(ctx: Context): List<Triple<Int, String, String>> {
+        val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("json", null) ?: return emptyList()
+        return try {
+            val o = org.json.JSONObject(raw)
+            if (!o.optBoolean("on")) return emptyList()
+            val a = o.optJSONArray("slots") ?: return emptyList()
+            (0 until minOf(a.length(), 6)).mapNotNull { i ->
+                val s = a.optJSONObject(i) ?: return@mapNotNull null
+                val h = s.optInt("h", -1).takeIf { it in 0..23 } ?: return@mapNotNull null
+                Triple(h, s.optString("k", "custom"), s.optString("body", "A moment for yourself?").take(60))
+            }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    fun schedule(ctx: Context) {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        for (h in 0..23) am.cancel(pending(ctx, h, "", ""))
+        for ((h, k, body) in slots(ctx)) {
+            val at = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
+            }
+            am.setWindow(AlarmManager.RTC_WAKEUP, at.timeInMillis, 10 * 60 * 1000L, pending(ctx, h, k, body))
+        }
+    }
+
+    private fun pending(ctx: Context, hour: Int, k: String, body: String): PendingIntent =
+        PendingIntent.getBroadcast(ctx, 200 + hour, Intent(ctx, CheckinReceiver::class.java).putExtra("k", k).putExtra("body", body),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+}
+
+class CheckinReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        NightGuard.ensureChannel(ctx)
+        val k = intent.getStringExtra("k").orEmpty().ifBlank { "custom" }
+        val body = intent.getStringExtra("body").orEmpty().ifBlank { "A moment for yourself?" }
+        val open = PendingIntent.getActivity(ctx, 300, Intent(ctx, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("checkin", k),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = android.app.Notification.Builder(ctx, NightGuard.CHANNEL)
+            .setSmallIcon(R.drawable.ic_notify).setContentTitle("Elah").setContentText(body)
+            .setContentIntent(open).setAutoCancel(true).setColor(0xFFC99DFC.toInt())
+            .setVisibility(android.app.Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(android.app.Notification.Builder(ctx, NightGuard.CHANNEL).setSmallIcon(R.drawable.ic_notify).setContentTitle("Elah").build())
+            .build()
+        try { ctx.getSystemService(NotificationManager::class.java).notify(43, n) } catch (_: SecurityException) {}
+        Checkins.schedule(ctx) // tomorrow's
     }
 }

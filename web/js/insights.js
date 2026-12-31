@@ -4,7 +4,7 @@
 import { app, difficultMoments, hourLabel, DAY, dayKey, startOfDay, activeDays, verse, emotion } from "./core.js";
 import { TRIGGER_TIPS } from "./data.js";
 
-export const MODE_LABEL = { breathe: "Breathing", word: "Reading Scripture", pray: "Praying", plan: "Your plan", quiet: "Quiet time", safe: "Safe Mode" };
+export const MODE_LABEL = { breathe: "Stillness (breathing)", word: "Truth (Scripture)", pray: "Strength (prayer)", plan: "Action (your plan)", connect: "Connection (reaching out)", quiet: "Quiet time", safe: "Safe Mode" };
 const good = x => x.done && (x.outcome === "passed" || x.outcome === "control" || x.outcome === "safe");
 const dayName = d => new Date(2024, 0, 7 + d).toLocaleDateString([], { weekday: "long" });
 const urgeTimes = (S, since) => [...S.sessions.filter(x => x.kind !== "reset").map(x => x.at), ...S.setbacks.map(x => x.at)].filter(t => t >= since);

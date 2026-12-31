@@ -10,6 +10,7 @@ export function fresh() {
   return {
     v: 1, onboarded: false, created: now, updated: 0,
     profile: { name: "", struggles: [], motives: [], triggers: [], customTrigger: "", hours: [], grounding: [], faith: [], message: "", partner: { name: "", role: "" } },
+    ner: null,
     prefs: { hideStreak: false, companion: true, textSize: 24, discreet: true, storage: "session", reduced: false, appLock: false, notif: true, aiConsent: false },
     goal: { start: now, best: 0, restarts: 0 },
     sessions: [], checkins: [], journal: [], setbacks: [], wins: [], saved: [], prayers: [], ach: {}, intentions: [],
@@ -164,14 +165,14 @@ export function sheet({ title = "", html = "", mount, label }) {
   setTimeout(() => s.querySelector("button, input, textarea")?.focus({ preventScroll: true }), 350);
   return { el: s, close };
 }
-export function confirmSheet({ title, text, yes = "Confirm", no = "Cancel", danger = false, onYes }) {
+export function confirmSheet({ title, text, yes = "Confirm", no = "Cancel", danger = false, onYes, onNo }) {
   sheet({
     title, html: `<p class="lede center" style="margin:0 0 22px"></p><div class="stack"><button class="btn block ${danger ? "white" : ""}" data-y></button><button class="link" data-n></button></div>`,
     mount: (s, close) => {
       s.querySelector(".lede").textContent = text;
       s.querySelector("[data-y]").textContent = yes; s.querySelector("[data-n]").textContent = no;
       s.querySelector("[data-y]").onclick = () => { close(); onYes?.(); };
-      s.querySelector("[data-n]").onclick = close;
+      s.querySelector("[data-n]").onclick = () => { close(); onNo?.(); };
     }
   });
 }

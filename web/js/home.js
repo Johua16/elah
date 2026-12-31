@@ -51,7 +51,7 @@ export function home() {
   { const b = h(`<button class="pill safe-pill" aria-label="Safe Mode: lock your phone except calls and texts">${icon("shield")}<span>Safe Mode</span></button>`); b.onclick = () => open("safe"); quick.append(b); }
   qb("Check in", "dot", () => open("checkin"));
   qb("60-second reset", "timer", () => open("reset"));
-  if (S.prefs.companion) qb("Talk to Ner", "chat", () => open("chat"));
+  if (S.prefs.companion) qb("Ner", "chat", () => open("nerhome"));
 
   const cards = el.querySelector("[data-cards]");
   const atmo = h(`<button class="atmo tap" style="width:100%;color:inherit"><div class="badge" style="margin-bottom:16px">${icon(c.ic)}</div><h2 class="h2" style="max-width:15ch;margin-bottom:20px"></h2><span class="inline-in"><span></span><span class="iconbtn">${icon("next")}</span></span>${scene(c.sc)}</button>`);

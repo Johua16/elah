@@ -41,19 +41,40 @@ class NerAI(context: Context) {
             var conn: HttpURLConnection? = null
             try {
                 // Only plain user/assistant text turns are forwarded.
-                val src = JSONArray(messagesJson); val msgs = JSONArray()
+                // The page sends either a list of messages, or { system, messages, model, effort, max_tokens }.
+                val trimmed = messagesJson.trim()
+                val req = if (trimmed.startsWith("{")) JSONObject(trimmed) else JSONObject().put("messages", JSONArray(trimmed))
+                val src = req.optJSONArray("messages") ?: JSONArray(); val msgs = JSONArray()
                 for (i in 0 until src.length()) {
                     val m = src.optJSONObject(i) ?: continue
                     val role = m.optString("role"); val content = m.opt("content")
                     if ((role == "user" || role == "assistant") && content is String) msgs.put(JSONObject().put("role", role).put("content", content))
                 }
+                if (msgs.length() == 0) { finish(id, onEnd, null, "error"); return@execute }
+                // Only these models: Opus 5.6 for conversations, Haiku 5.5 for short summaries.
+                val model = if (req.optString("model") == "claude-haiku-5-5") "claude-haiku-5-5" else "claude-opus-5-6"
+                val effort = req.optString("effort").takeIf { it in setOf("low", "medium", "high") } ?: "low"
                 val body = JSONObject()
-                    .put("model", "claude-opus-5-6")
-                    .put("max_tokens", 8000)
+                    .put("model", model)
+                    .put("max_tokens", req.optInt("max_tokens", 4000).coerceIn(256, 8000))
                     .put("stream", true)
-                    .put("output_config", JSONObject().put("effort", "low")) // short, warm chat replies
-                    .put("fallbacks", "default")                             // if a safety check declines, Anthropic retries on a suitable model
+                    .put("output_config", JSONObject().put("effort", effort))
                     .put("messages", msgs)
+                // System text blocks; Ner's fixed instructions carry a cache marker so repeat requests cost less.
+                req.optJSONArray("system")?.let { sys ->
+                    val out = JSONArray()
+                    for (i in 0 until sys.length()) {
+                        val b = sys.optJSONObject(i) ?: continue
+                        val t = b.optString("text"); if (t.isEmpty()) continue
+                        val block = JSONObject().put("type", "text").put("text", t)
+                        if (b.has("cache_control")) block.put("cache_control", JSONObject().put("type", "ephemeral"))
+                        out.put(block)
+                    }
+                    if (out.length() > 0) body.put("system", out)
+                } ?: req.optString("system").takeIf { it.isNotEmpty() }?.let { body.put("system", it) }
+                // Server-side fallbacks: if a safety check declines, Anthropic retries on a suitable model (not offered on Haiku).
+                val fallbacks = model != "claude-haiku-5-5"
+                if (fallbacks) body.put("fallbacks", "default")
 
                 conn = (URL("https://api.anthropic.com/v1/messages").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"; doOutput = true
@@ -61,7 +82,7 @@ class NerAI(context: Context) {
                     setRequestProperty("content-type", "application/json")
                     setRequestProperty("x-api-key", key)
                     setRequestProperty("anthropic-version", "2026-10-21")
-                    setRequestProperty("anthropic-beta", "server-side-fallback-2026-07-01")
+                    if (fallbacks) setRequestProperty("anthropic-beta", "server-side-fallback-2026-07-01")
                 }
                 open[id] = conn
                 conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }

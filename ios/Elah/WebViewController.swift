@@ -51,6 +51,7 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
         let nc = NotificationCenter.default
         nc.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         nc.addObserver(self, selector: #selector(willResign), name: UIApplication.willResignActiveNotification, object: nil)
+        nc.addObserver(self, selector: #selector(deliverCheckin), name: .elahCheckin, object: nil)
     }
 
     // MARK: Bridge
@@ -65,6 +66,7 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
         (function(){
           var post = function(m, a){ window.webkit.messageHandlers.elah.postMessage({ m: m, a: a || [] }); };
           var stored = \(storedJS), status = \(SafeModeController.statusJSON()), aiReady = \(NerAI.shared.hasKey);
+          var voiceCaps = \(NerVoice.capsJSON()), voices = \(NerVoice.voicesJSON());
           window.__elahStatus = function(s){ status = s; };
           window.__elahAIReady = function(b){ aiReady = !!b; };
           window.ElahNative = {
@@ -89,7 +91,16 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
             aiAskKey: function(){ post("aiAskKey"); },
             aiClearKey: function(){ aiReady = false; post("aiClearKey"); },
             aiSend: function(id, json){ post("aiSend", [String(id), String(json)]); },
-            aiCancel: function(id){ post("aiCancel", [String(id)]); }
+            aiCancel: function(id){ post("aiCancel", [String(id)]); },
+            voiceCaps: function(){ return JSON.stringify(voiceCaps); },
+            voices: function(){ return JSON.stringify(voices); },
+            hearStart: function(l){ post("hearStart", [String(l || "en-US")]); return "ok"; },
+            hearStop: function(){ post("hearStop"); },
+            voiceEnd: function(){ post("voiceEnd"); },
+            voiceSpeaker: function(on){ post("voiceSpeaker", [!!on]); },
+            speakVoice: function(t, o){ post("speakVoice", [String(t), String(o || "{}")]); return true; },
+            setCheckins: function(j){ post("setCheckins", [String(j)]); },
+            openAppSettings: function(){ post("openAppSettings"); }
           };
         })();
         """
@@ -112,7 +123,7 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
         case "setNightGuard": NightGuard.set(on: bool(0), hoursCSV: str(1), discreet: bool(2))
         case "shareText": share(str(0))
         case "speak": say(str(0), rate: num(1))
-        case "stopSpeaking": speech.stopSpeaking(at: .immediate)
+        case "stopSpeaking": speech.stopSpeaking(at: .immediate); NerVoice.shared.hush()
         case "authorize":
             Task { @MainActor in _ = await SafeModeController.requestAuthorization(); self.pushStatus() }
         case "pickApps": pickApps()
@@ -126,6 +137,16 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
         case "dial": dial(str(0))
         case "textTo": open("sms:" + clean(str(0)))
         case "aiAskKey": askForKey()
+        case "hearStart": wireVoice(); NerVoice.shared.start(locale: str(0))
+        case "hearStop": NerVoice.shared.stopListening()
+        case "voiceEnd": NerVoice.shared.end()
+        case "voiceSpeaker": NerVoice.shared.speaker(bool(0))
+        case "speakVoice":
+            wireVoice()
+            let o = (try? JSONSerialization.jsonObject(with: Data(str(1).utf8))) as? [String: Any] ?? [:]
+            NerVoice.shared.speak(str(0), voiceID: o["voice"] as? String ?? "", rate: (o["rate"] as? NSNumber)?.doubleValue ?? 1)
+        case "setCheckins": Checkins.set(json: str(0))
+        case "openAppSettings": if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
         case "aiClearKey": NerAI.shared.clearKey(); js("window.__elahAIReady && window.__elahAIReady(false)")
         case "aiCancel": NerAI.shared.cancel(id: str(0))
         case "aiSend":
@@ -220,6 +241,24 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
     }
 
     // MARK: App life
+
+    /// Hands the web page Ner's voice events.
+    private func wireVoice() {
+        NerVoice.shared.emit = { [weak self] channel, kind, data in
+            guard let self else { return }
+            let fn = channel == "hear" ? "__elahHear" : "__elahSpeech"
+            self.js("window.\(fn) && window.\(fn)(\(self.jsString(kind)), \(self.jsString(data)))")
+        }
+    }
+
+    private var pageReady = false
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { pageReady = true; deliverCheckin() }
+
+    @objc private func deliverCheckin() {
+        guard pageReady, let k = Checkins.pending else { return }
+        Checkins.pending = nil
+        js("window.elahCheckin && window.elahCheckin(\(jsString(k)))")
+    }
 
     @objc private func becameActive() {
         privacyCover?.removeFromSuperview(); privacyCover = nil

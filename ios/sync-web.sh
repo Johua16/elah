@@ -6,7 +6,7 @@ WEB="${1:-$HERE/../web}"
 FONTS="$HERE/../android/fonts"
 OUT="$HERE/www"
 rm -rf "$OUT"; mkdir -p "$OUT/fonts"
-cp -R "$WEB/index.html" "$WEB/css" "$WEB/js" "$OUT/"
+cp -R "$WEB/index.html" "$WEB/css" "$WEB/js" "$WEB/kjv.json" "$OUT/"
 cp "$FONTS"/*.woff2 "$FONTS/fonts.css" "$OUT/fonts/"
 # Swap the online font links for the bundled copy (works with macOS and GNU sed).
 python3 - "$OUT/index.html" <<'PY'

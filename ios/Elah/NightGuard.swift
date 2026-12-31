@@ -31,3 +31,36 @@ enum NightGuard {
         }
     }
 }
+
+/// Ner's check-ins: discreet daily reminders the person chose. Tapping one opens a gentle in-app invitation,
+/// never a fake phone call. The lock screen only ever shows a quiet line like "A moment for yourself?".
+enum Checkins {
+    static let prefix = "elah.checkin."
+    /// The check-in a notification tap is waiting to open, until the page is ready.
+    static var pending: String?
+
+    static func set(json: String) {
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { reqs in
+            center.removePendingNotificationRequests(withIdentifiers: reqs.map(\.identifier).filter { $0.hasPrefix(prefix) })
+            guard let data = json.data(using: .utf8),
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  obj["on"] as? Bool == true, let slots = obj["slots"] as? [[String: Any]], !slots.isEmpty else { return }
+            center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+                guard granted else { return }
+                for s in slots.prefix(6) {
+                    guard let h = s["h"] as? Int, (0..<24).contains(h) else { continue }
+                    let k = (s["k"] as? String) ?? "custom"
+                    let content = UNMutableNotificationContent()
+                    content.title = "Elah"
+                    content.body = String(((s["body"] as? String) ?? "A moment for yourself?").prefix(60))
+                    content.sound = .default
+                    content.userInfo = ["checkin": k]
+                    var when = DateComponents(); when.hour = h; when.minute = (s["m"] as? Int) ?? 0
+                    center.add(UNNotificationRequest(identifier: prefix + k + "." + String(h), content: content,
+                                                     trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: true)))
+                }
+            }
+        }
+    }
+}
